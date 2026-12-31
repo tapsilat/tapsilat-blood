@@ -44,7 +44,7 @@ pub struct MarketplacePayoutList {
     pub total_pages: Option<i64> = .None
 }
 
-/// The payouts to approve.
+/// The payouts to approve, at most 100.
 @derive(std.Json, std.Eq, std.Show)
 pub struct MarketplacePayoutApproval {
     pub ids: Vec<str>

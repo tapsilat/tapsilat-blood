@@ -73,7 +73,7 @@ fn pay(client: tapsilat.Client) -> tapsilat.OrderResponse needs { http.Client } 
 
 `main` picks the HTTP and TLS layers once; everything else only declares `needs { http.Client }`.
 
-- `Client.with_base_url(url, token)` calls another base URL, which includes the version, such as `https://panel.tapsilat.dev/api/v1`. Marketplace methods switch to `/api/v2` themselves.
+- `Client.with_base_url(url, token)` calls another base URL, which includes the version, such as `https://panel.tapsilat.dev/api/v1`. `http.Client.Host` refuses plain `http://`. Marketplace methods switch to `/api/v2` themselves.
 - A call may take 30 seconds. `client.with_timeout(http.ClientTimeout { total_ms: 10_000 })` changes that.
 - The token prints as `<REDACTED>`. So does the client secret of an Elements session.
 
