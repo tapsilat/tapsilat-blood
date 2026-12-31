@@ -1,3 +1,5 @@
+![A red Tapsilat payment card melting into drips of blood over a dark pool](.github/hero.webp)
+
 # tapsilat-blood
 
 A Tapsilat API client for the [Blood](https://blood-lang.org) language: orders, payments, refunds, installments, subscriptions, saved cards, Tapsilat Elements, marketplace sellers and payouts, car loans and signed callbacks. It covers every method of [tapsilat-go](https://github.com/tapsilat/tapsilat-go).
