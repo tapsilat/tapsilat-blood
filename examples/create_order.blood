@@ -1,0 +1,41 @@
+namespace examples.create_order
+
+/// Creates an order and prints the page where the buyer pays. It creates a real order in the
+/// organization the token belongs to:
+///
+///     TAPSILAT_TOKEN=... create_order
+pub fn main() -> u8 {
+    provide { http.Client.Host, crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live } {
+        let .Some(token) = std.sys.Env.var("TAPSILAT_TOKEN") else {
+            return stop("set TAPSILAT_TOKEN to your API token")
+        }
+        let order = create(tapsilat.Client.new(token)) catch { err => return stop("$err") }
+        let page = order.checkout_url ?? "(no checkout page)"
+        std.sys.Stdio.write_out("Order ${order.reference_id ?? ""}\nPay at $page\n") catch {
+            err => return stop("$err")
+        }
+        0
+    }
+}
+
+priv fn create(client: tapsilat.Client) -> tapsilat.OrderResponse needs { http.Client } fails { tapsilat.Error } {
+    client.create_order(tapsilat.Order {
+        locale: "tr"
+        amount: 149.99
+        currency: "TRY"
+        buyer: .Some(tapsilat.OrderBuyer {
+            name: "Ada"
+            surname: "Yılmaz"
+            email: "ada@example.com"
+            gsm_number: "+90 555 123 45 67"
+        })
+        basket_items: [
+            tapsilat.OrderBasketItem { id: "book-1", name: "Book", price: 149.99, item_type: "PHYSICAL" },
+        ]
+    })?
+}
+
+priv fn stop(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(message)
+    1
+}

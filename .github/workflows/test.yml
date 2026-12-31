@@ -1,0 +1,26 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Installs the version that workspace.blood pins. The commit is Blood's v0.0.28 tag.
+      - uses: anomalyco/blood/.github/actions/setup-blood@c3b7430d145ebedb7248e0b92a86780d14c8c211 # v0.0.28
+      - run: blood check
+      - run: blood lint
+      - run: blood test
+      - name: Build the examples
+        run: |
+          for example in create_order settings verify_webhook; do
+            blood build "examples.$example.main" -o "$RUNNER_TEMP/$example"
+          done

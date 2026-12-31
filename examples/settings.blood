@@ -1,0 +1,33 @@
+namespace examples.settings
+
+/// Reads the organization's settings and currencies. It changes nothing, so it is a safe first call
+/// to check a token:
+///
+///     TAPSILAT_TOKEN=... settings
+pub fn main() -> u8 {
+    provide { http.Client.Host, crypto.awslc.Sys, crypto.awslc.Live, tls.awslc.Sys, tls.awslc.Live } {
+        let .Some(token) = std.sys.Env.var("TAPSILAT_TOKEN") else {
+            return stop("set TAPSILAT_TOKEN to your API token")
+        }
+        let client = tapsilat.Client.new(token)
+        let settings = client.get_organization_settings() catch { err => return explain(err) }
+        let currencies = client.currency_ids() catch { err => return explain(err) }
+
+        let out = "Payments allowed: ${settings.allow_payment ?? false}\n"
+        out.push("Checkout domain: ${settings.checkout_domain ?? "(none)"}\n")
+        for (unit, _) in currencies.entries() { out.push("Currency: $unit\n") }
+        std.sys.Stdio.write_out(out) catch { err => return stop("$err") }
+        0
+    }
+}
+
+/// An API error also has its status and code to act on.
+priv fn explain(err: tapsilat.Error) -> u8 needs { std.sys.Stdio } {
+    if err is .Api { error } && error.status_code == 401 { return stop("$err\ncheck TAPSILAT_TOKEN") }
+    stop("$err")
+}
+
+priv fn stop(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(message)
+    1
+}
