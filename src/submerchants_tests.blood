@@ -1,0 +1,137 @@
+namespace tapsilat
+
+test "create_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"message":"created"}"#)) } {
+        let got = api().create_submerchant(SubmerchantCreateRequest { name: "Shop", currency_id: "TRY" })?
+        assert got.message == .Some("created")
+        expect_sent(0, .Post, "$API/submerchants", r#"{"locale":"","conversation_id":"","name":"Shop","email":"","gsm_number":"","address":"","iban":"","tax_office":"","legal_company_title":"","currency_id":"TRY","sub_merchant_external_id":"","identity_number":"","sub_merchant_type":"","tax_number":"","sub_merchant_key":"","organization_id":"","status":"","system_time":0,"contact_name":"","contact_surname":""}"#)
+    }
+}
+
+test "get_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"name":"Shop"}"#)) } {
+        let got = api().get_submerchant("a/b 1")?
+        assert got.name == .Some("Shop")
+        expect_sent(0, .Get, "$API/submerchants/a%2Fb%201", "")
+    }
+}
+
+test "list_submerchants" {
+    provide { http.Client.Stub(answers(r#"{"row":[{"name":"Shop"}]}"#)) } {
+        let got = api().list_submerchants(1, 20)?
+        assert (got.row ?? [])[0].name == .Some("Shop")
+        expect_sent(0, .Get, "$API/submerchants?page=1&per_page=20", "")
+    }
+}
+
+test "update_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"message":"updated"}"#)) } {
+        let got = api().update_submerchant("a/b 1", SubmerchantUpdateRequest { name: "Shop" })?
+        assert got.message == .Some("updated")
+        expect_sent(0, .Patch, "$API/submerchants/a%2Fb%201", r#"{"locale":"","conversation_id":"","name":"Shop","email":"","gsm_number":"","address":"","iban":"","tax_office":"","legal_company_title":"","currency_id":"","sub_merchant_external_id":"","identity_number":"","sub_merchant_type":"","tax_number":"","sub_merchant_key":"","organization_id":"","status":"","system_time":0,"contact_name":"","contact_surname":""}"#)
+    }
+}
+
+test "delete_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"message":"deleted"}"#)) } {
+        let got = api().delete_submerchant("a/b 1")?
+        assert got.message == .Some("deleted")
+        expect_sent(0, .Delete, "$API/submerchants/a%2Fb%201", "")
+    }
+}
+
+test "get_suborganizations" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"name":"Branch"}]}"#)) } {
+        let got = api().get_suborganizations(1, 20)?
+        assert (got.rows ?? [])[0].name == .Some("Branch")
+        expect_sent(0, .Get, "$API/organization/suborganizations?page=1&per_page=20", "")
+    }
+}
+
+test "get_suborganization" {
+    provide { http.Client.Stub(answers(r#"{"name":"Branch"}"#)) } {
+        let got = api().get_suborganization("a/b 1")?
+        assert got.name == .Some("Branch")
+        expect_sent(0, .Get, "$API/organization/suborganizations/a%2Fb%201", "")
+    }
+}
+
+test "get_suborganization_detail" {
+    provide { http.Client.Stub(answers(r#"{"name":"Branch","public_status":1}"#)) } {
+        let got = api().get_suborganization_detail("a/b 1")?
+        assert got.public_status == .Some(1)
+        expect_sent(0, .Get, "$API/organization/suborganizations/a%2Fb%201", "")
+    }
+}
+
+test "get_suborganization_by_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"submerchant_id":"sub_1","suborganization_id":"org_sub_1"}"#)) } {
+        let got = api().get_suborganization_by_submerchant("a/b 1")?
+        assert got.suborganization_id.is_some()
+        expect_sent(0, .Get, "$API/submerchants/a%2Fb%201/suborganization", "")
+    }
+}
+
+test "get_submerchant_by_suborganization" {
+    provide { http.Client.Stub(answers(r#"{"suborganization_id":"org_sub_1","submerchant_id":"sub_1"}"#)) } {
+        let got = api().get_submerchant_by_suborganization("a/b 1")?
+        assert got.submerchant_id.is_some()
+        expect_sent(0, .Get, "$API/organization/suborganizations/a%2Fb%201/submerchant", "")
+    }
+}
+
+test "approve_submerchant_payment" {
+    provide { http.Client.Stub(answers(r#"{"status":"accepted"}"#)) } {
+        let got = api().approve_submerchant_payment(SubmerchantPaymentAction {
+            locale: "tr"
+            conversation_id: "conv-1"
+            payment_transaction_id: "tx-1"
+            acquirer: "acq"
+        })?
+        assert got.status == .Some("accepted")
+        expect_sent(0, .Post, "$API/submerchants/payment/approve", r#"{"locale":"tr","conversation_id":"conv-1","payment_transaction_id":"tx-1","acquirer":"acq"}"#)
+    }
+}
+
+test "disapprove_submerchant_payment" {
+    provide { http.Client.Stub(answers(r#"{"operation_id":"op-1"}"#)) } {
+        let got = api().disapprove_submerchant_payment(SubmerchantPaymentAction {
+            locale: "tr"
+            conversation_id: "conv-1"
+            payment_transaction_id: "tx-1"
+            acquirer: "acq"
+        })?
+        assert got.operation_id == .Some("op-1")
+        expect_sent(0, .Post, "$API/submerchants/payment/disapprove", r#"{"locale":"tr","conversation_id":"conv-1","payment_transaction_id":"tx-1","acquirer":"acq"}"#)
+    }
+}
+
+test "update_submerchant_payment_item" {
+    provide { http.Client.Stub(answers(r#"{"operation_id":"op-1"}"#)) } {
+        let got = api().update_submerchant_payment_item(SubmerchantPaymentItemUpdate {
+            locale: "tr"
+            conversation_id: "conv-1"
+            payment_transaction_id: "tx-1"
+            sub_merchant_key: "key-1"
+            sub_merchant_price: "90.50"
+            acquirer: "acq"
+        })?
+        assert got.operation_id == .Some("op-1")
+        expect_sent(0, .Put, "$API/submerchants/payment/item", r#"{"locale":"tr","conversation_id":"conv-1","payment_transaction_id":"tx-1","sub_merchant_key":"key-1","sub_merchant_price":"90.50","acquirer":"acq"}"#)
+    }
+}
+
+test "record_submerchant_payout_event" {
+    provide { http.Client.Stub(answers(r#"{"id":"ev-1"}"#)) } {
+        let got = api().record_submerchant_payout_event(SubmerchantPayoutEventRequest {
+            idempotency_key: "key-1"
+            order_reference: "ref-1"
+            item_id: "item-1"
+            event_type: "delivered"
+            occurred_at: .Some("2026-01-15T10:30:00Z")
+            payload: .Some(std.json.Value.parse(r#"{"carrier":"x"}"#)?)
+        })?
+        assert got.id == .Some("ev-1")
+        expect_sent(0, .Post, "$API/submerchant-payout-events", r#"{"idempotency_key":"key-1","order_reference":"ref-1","item_id":"item-1","event_type":"delivered","occurred_at":"2026-01-15T10:30:00Z","payload":{"carrier":"x"}}"#)
+    }
+}

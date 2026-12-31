@@ -1,0 +1,83 @@
+namespace tapsilat
+
+test "get_organization_settings" {
+    provide { http.Client.Stub(answers(r#"{"ttl":15,"allow_payment":true}"#)) } {
+        let got = api().get_organization_settings()?
+        assert got.ttl == .Some(15)
+        assert got.allow_payment == .Some(true)
+        expect_sent(0, .Get, "$API/organization/settings", "")
+    }
+}
+
+test "get_organization_currencies" {
+    provide { http.Client.Stub(answers(r#"{"currencies":[{"currency_unit":"TRY"}]}"#)) } {
+        let got = api().get_organization_currencies()?
+        assert (got.currencies ?? [])[0].currency_unit == .Some("TRY")
+        expect_sent(0, .Get, "$API/organization/currencies", "")
+    }
+}
+
+test "list_organization_currency_presets" {
+    provide { http.Client.Stub(answers(r#"{"items":[]}"#)) } {
+        let got = api().list_organization_currency_presets()?
+        assert got.items.is_some()
+        expect_sent(0, .Get, "$API/organization/currency-presets", "")
+    }
+}
+
+test "create_organization_currency sends an uppercase code" {
+    provide { http.Client.Stub(answers(r#"{"created":true}"#)) } {
+        let got = api().create_organization_currency(" usd ")?
+        assert got.created == .Some(true)
+        expect_sent(0, .Post, "$API/organization/currencies", r#"{"currency_code":"USD"}"#)
+    }
+}
+
+test "create_organization_user" {
+    provide { http.Client.Stub(answers(r#"{"user_id":"user-1"}"#)) } {
+        let got = api().create_organization_user(OrgCreateUserRequest {
+            email: "ada@example.com"
+            first_name: "Ada"
+            last_name: "Yılmaz"
+            is_mail_verified: .Some(true)
+        })?
+        assert got.user_id == .Some("user-1")
+        expect_sent(0, .Post, "$API/organization/user/create", r#"{"email":"ada@example.com","first_name":"Ada","last_name":"Yılmaz","is_mail_verified":true}"#)
+    }
+}
+
+test "create_organization_user_token" {
+    provide { http.Client.Stub(answers(r#"{"token":"user-token"}"#)) } {
+        let got = api().create_organization_user_token(OrgUserTokenCreateRequest { user_id: "user-1", expire: .Some(60) })?
+        assert got.token == .Some("user-token")
+        expect_sent(0, .Post, "$API/organization/user/token", r#"{"expire":60,"user_id":"user-1"}"#)
+    }
+}
+
+test "resolve_currency_id returns a UUID without a request" {
+    provide { http.Client.Stub(.empty()) } {
+        let id = api().resolve_currency_id(" 9F4050E8-1111-4F25-B4EF-AAAAAAAAAAAA ")?
+        assert id == "9f4050e8-1111-4f25-b4ef-aaaaaaaaaaaa"
+        assert http.ClientStubCtrl.requests().is_empty()
+    }
+}
+
+test "resolve_currency_id looks up a unit" {
+    let body = r#"{"currencies":[{"id":"","currency_unit":"EUR"},{"id":"id-try","currency_unit":" try "}]}"#
+    provide { http.Client.Stub(answers(body)) } {
+        assert api().resolve_currency_id("Try")? == "id-try"
+        expect_sent(0, .Get, "$API/organization/currencies", "")
+        assert (try api().resolve_currency_id("EUR")) is .Err(Error.Validation { .. })
+        assert (try api().resolve_currency_id("  ")) is .Err(Error.Validation { .. })
+        let ids = api().currency_ids()?
+        assert ids.len() == 1
+    }
+}
+
+test "is_uuid takes only the usual form" {
+    assert is_uuid("9f4050e8-1111-4f25-b4ef-aaaaaaaaaaaa")
+    assert !is_uuid("9f4050e811114f25b4efaaaaaaaaaaaa")
+    assert !is_uuid("9f4050e8-1111-4f25-b4ef-aaaaaaaaaaag")
+    assert !is_uuid("9f4050e8-1111-4f25-b4ef0-aaaaaaaaaaa")
+    assert !is_uuid("TRY")
+}

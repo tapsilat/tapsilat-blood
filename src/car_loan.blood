@@ -1,0 +1,248 @@
+namespace tapsilat
+
+/// The car loan providers of the organization.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanProvidersResponse {
+    pub response_code: Option<str> = .None
+    pub response_message: Option<str> = .None
+    pub organization_id: Option<str> = .None
+    pub trace_id: Option<str> = .None
+    pub providers: Option<Vec<CarLoanProvider>> = .None
+}
+
+/// A car loan provider.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanProvider {
+    pub provider_id: Option<str> = .None
+    pub provider_name: Option<str> = .None
+    pub provider_type: Option<i32> = .None
+    pub credential_id: Option<str> = .None
+    pub category: Option<str> = .None
+    pub is_active: Option<bool> = .None
+    pub sort_order: Option<i32> = .None
+    pub allowed_installment_counts: Option<Vec<i32>> = .None
+}
+
+/// The customer and vehicle to ask loan offers for.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanCheckLimitRequest {
+    @std.Json(omit_empty) pub provider_type: Option<i32> = .None
+    @std.Json(omit_empty) pub reference_id: str = ""
+    @std.Json(omit_empty) pub tckn: str = ""
+    @std.Json(omit_empty) pub customer_number: str = ""
+    @std.Json(omit_empty) pub phone_number: str = ""
+    @std.Json(omit_empty) pub dob: str = ""
+    @std.Json(omit_empty) pub requested_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub max_term: Option<i32> = .None
+    @std.Json(omit_empty) pub monthly_income: Option<f64> = .None
+    @std.Json(omit_empty) pub income_type: str = ""
+    @std.Json(omit_empty) pub education: str = ""
+    @std.Json(omit_empty) pub occupation: str = ""
+    @std.Json(omit_empty) pub seller_id: str = ""
+    @std.Json(omit_empty) pub employee_id: str = ""
+    @std.Json(omit_empty) pub order_id: str = ""
+    @std.Json(omit_empty) pub vehicle: Option<CarLoanVehicle> = .None
+    @std.Json(omit_empty) pub findeks_score: Option<i32> = .None
+    @std.Json(omit_empty) pub findeks_has_delay: Option<bool> = .None
+    @std.Json(omit_empty) pub findeks_has_legal_followup: Option<bool> = .None
+    @std.Json(omit_empty) pub existing_monthly_obligations: Option<f64> = .None
+    @std.Json(omit_empty) pub employment_duration_months: Option<i32> = .None
+    @std.Json(omit_empty) pub residence_type: Option<str> = .None
+    @std.Json(omit_empty) pub marital_status: Option<str> = .None
+    @std.Json(omit_empty) pub dependent_count: Option<i32> = .None
+    @std.Json(omit_empty) pub trace_id: str = ""
+}
+
+/// The vehicle to finance.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanVehicle {
+    @std.Json(omit_empty) pub state: Option<i32> = .None
+    @std.Json(omit_empty) pub firm_id: str = ""
+    @std.Json(omit_empty) pub tsrsb_code: str = ""
+    @std.Json(omit_empty) pub model: str = ""
+    @std.Json(omit_empty) pub year: Option<i32> = .None
+    @std.Json(omit_empty) pub invoice_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub chassis_number: str = ""
+    @std.Json(omit_empty) pub engine_number: str = ""
+    @std.Json(omit_empty) pub insurance_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub plate: str = ""
+    @std.Json(omit_empty) pub registration_id: str = ""
+}
+
+/// The loan offers for a customer, overall and by bank.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanCheckLimitResponse {
+    pub response_code: Option<str> = .None
+    pub response_message: Option<str> = .None
+    pub organization_id: Option<str> = .None
+    pub reference_id: Option<str> = .None
+    pub trace_id: Option<str> = .None
+    pub vehicle_value: Option<f64> = .None
+    pub banks: Option<Vec<CarLoanBank>> = .None
+    pub offers: Option<Vec<CarLoanOffer>> = .None
+}
+
+/// One bank's answer to a limit check.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanBank {
+    pub provider_id: Option<str> = .None
+    pub provider_name: Option<str> = .None
+    pub provider_type: Option<i32> = .None
+    pub credential_id: Option<str> = .None
+    pub bank_name: Option<str> = .None
+    pub response_code: Option<str> = .None
+    pub response_message: Option<str> = .None
+    pub has_error: Option<bool> = .None
+    pub reject_code: Option<str> = .None
+    pub offers: Option<Vec<CarLoanOffer>> = .None
+}
+
+/// A car loan offer.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanOffer {
+    pub id: Option<str> = .None
+    pub provider_id: Option<str> = .None
+    pub provider_name: Option<str> = .None
+    pub provider_type: Option<i32> = .None
+    pub credential_id: Option<str> = .None
+    pub session_id: Option<str> = .None
+    pub client_session_id: Option<str> = .None
+    pub bank_name: Option<str> = .None
+    pub acquirer_id: Option<str> = .None
+    pub application_id: Option<str> = .None
+    pub available_limit: Option<f64> = .None
+    pub min_amount: Option<f64> = .None
+    pub max_term: Option<i32> = .None
+    pub min_interest_rate: Option<f64> = .None
+    pub max_interest_rate: Option<f64> = .None
+    pub installment_amount_for_max_term: Option<f64> = .None
+    pub loan_to_value_ratio: Option<f64> = .None
+    pub logo_path: Option<str> = .None
+    pub is_new_customer: Option<bool> = .None
+    pub has_error: Option<bool> = .None
+    pub error_message: Option<str> = .None
+}
+
+/// The offer and term to plan payments for.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanPaymentPlanRequest {
+    pub credential_id: str
+    pub offer_id: str
+    pub term: i32
+    @std.Json(omit_empty) pub requested_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub installment_date: str = ""
+}
+
+/// The payment plans of an offer.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanPaymentPlanResponse {
+    pub response_code: Option<str> = .None
+    pub response_message: Option<str> = .None
+    pub credential_id: Option<str> = .None
+    pub acquirer_id: Option<str> = .None
+    pub acquirer_name: Option<str> = .None
+    pub logo_url: Option<str> = .None
+    pub loan_amount: Option<f64> = .None
+    pub plans: Option<Vec<CarLoanPaymentPlanItem>> = .None
+}
+
+/// A payment plan.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanPaymentPlanItem {
+    pub payment_plan_id: Option<str> = .None
+    /// The number of months, which the API sends as text.
+    pub term: Option<str> = .None
+    pub installment_amount: Option<f64> = .None
+    pub interest_rate: Option<f64> = .None
+    pub total_payment_amount: Option<f64> = .None
+    pub annual_effective_interest_rate: Option<f64> = .None
+    pub first_installment_payment_date: Option<str> = .None
+    pub loan_amount: Option<f64> = .None
+    pub credit_insurance_fee: Option<f64> = .None
+    pub credit_usage_fee: Option<f64> = .None
+}
+
+/// Applies for an offer.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanApplyRequest {
+    pub credential_id: str
+    pub offer_id: str
+    pub term: i32
+    @std.Json(omit_empty) pub requested_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub payment_plan_id: str = ""
+    @std.Json(omit_empty) pub callback_url: str = ""
+    @std.Json(omit_empty) pub seller_id: str = ""
+    @std.Json(omit_empty) pub employee_id: str = ""
+    @std.Json(omit_empty) pub order_id: str = ""
+    @std.Json(omit_empty) pub vehicle: Option<CarLoanVehicle> = .None
+}
+
+/// A car loan application, with the page to send the customer to.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanApplyResponse {
+    pub response_code: Option<str> = .None
+    pub response_message: Option<str> = .None
+    pub application_id: Option<str> = .None
+    pub application_date: Option<str> = .None
+    pub redirect_url: Option<str> = .None
+    pub is_approved: Option<bool> = .None
+    pub credential_id: Option<str> = .None
+    pub bank_name: Option<str> = .None
+    pub form_data: Option<Map<str, str>> = .None
+}
+
+/// Which car loan application to read.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanStatusRequest {
+    pub credential_id: str
+    @std.Json(omit_empty) pub session_id: str = ""
+    @std.Json(omit_empty) pub client_session_id: str = ""
+    pub application_id: str
+    @std.Json(omit_empty) pub reference_id: str = ""
+    @std.Json(omit_empty) pub tckn: str = ""
+}
+
+/// The state of a car loan application.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CarLoanStatusResponse {
+    pub response_code: Option<str> = .None
+    pub response_message: Option<str> = .None
+    pub application_id: Option<str> = .None
+    pub status: Option<str> = .None
+    pub is_approved: Option<bool> = .None
+    pub payment_plan: Option<CarLoanPaymentPlanItem> = .None
+    pub credential_id: Option<str> = .None
+}
+
+/// Lists the organization's car loan providers.
+pub fn Client.car_loan_providers(c: Client) -> CarLoanProvidersResponse needs { http.Client } fails { Error } {
+    call_raw(c, .Post, "/loan/car/providers", .Some("{}"))?
+}
+
+/// Asks the providers for loan offers.
+pub fn Client.car_loan_check_limit(c: Client, payload: CarLoanCheckLimitRequest) -> CarLoanCheckLimitResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/loan/car/limit", payload)?
+}
+
+/// Reads the payment plans of an offer.
+pub fn Client.car_loan_payment_plan(c: Client, payload: CarLoanPaymentPlanRequest) -> CarLoanPaymentPlanResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/loan/car/payment-plan", payload)?
+}
+
+/// Applies for an offer.
+pub fn Client.car_loan_apply(c: Client, payload: CarLoanApplyRequest) -> CarLoanApplyResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/loan/car/apply", payload)?
+}
+
+/// Reads the state of an application.
+pub fn Client.car_loan_status(c: Client, payload: CarLoanStatusRequest) -> CarLoanStatusResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/loan/car/status", payload)?
+}

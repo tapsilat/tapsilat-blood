@@ -1,0 +1,325 @@
+namespace tapsilat
+
+/// A submerchant to create.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantCreateRequest {
+    pub locale: str = ""
+    pub conversation_id: str = ""
+    pub name: str = ""
+    pub email: str = ""
+    pub gsm_number: str = ""
+    pub address: str = ""
+    pub iban: str = ""
+    pub tax_office: str = ""
+    pub legal_company_title: str = ""
+    /// A currency UUID or an organization currency unit such as `TRY`.
+    pub currency_id: str = ""
+    pub sub_merchant_external_id: str = ""
+    pub identity_number: str = ""
+    pub sub_merchant_type: str = ""
+    pub tax_number: str = ""
+    pub sub_merchant_key: str = ""
+    pub organization_id: str = ""
+    pub status: str = ""
+    pub system_time: i64 = 0
+    pub contact_name: str = ""
+    pub contact_surname: str = ""
+}
+
+/// A submerchant's new values. Every field is sent, also an empty one.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantUpdateRequest {
+    pub locale: str = ""
+    pub conversation_id: str = ""
+    pub name: str = ""
+    pub email: str = ""
+    pub gsm_number: str = ""
+    pub address: str = ""
+    pub iban: str = ""
+    pub tax_office: str = ""
+    pub legal_company_title: str = ""
+    pub currency_id: str = ""
+    pub sub_merchant_external_id: str = ""
+    pub identity_number: str = ""
+    pub sub_merchant_type: str = ""
+    pub tax_number: str = ""
+    pub sub_merchant_key: str = ""
+    pub organization_id: str = ""
+    pub status: str = ""
+    pub system_time: i64 = 0
+    pub contact_name: str = ""
+    pub contact_surname: str = ""
+}
+
+/// The result of creating, updating or deleting a submerchant. Read the submerchant with
+/// `Client.get_submerchant` for its key and status.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantMutationResponse {
+    pub code: Option<u64> = .None
+    pub message: Option<str> = .None
+}
+
+/// A submerchant.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Submerchant {
+    pub id: Option<str> = .None
+    pub locale: Option<str> = .None
+    pub conversation_id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub email: Option<str> = .None
+    pub gsm_number: Option<str> = .None
+    pub address: Option<str> = .None
+    pub iban: Option<str> = .None
+    pub tax_office: Option<str> = .None
+    pub legal_company_title: Option<str> = .None
+    pub currency_id: Option<str> = .None
+    pub sub_merchant_external_id: Option<str> = .None
+    pub identity_number: Option<str> = .None
+    pub sub_merchant_type: Option<str> = .None
+    pub tax_number: Option<str> = .None
+    pub sub_merchant_key: Option<str> = .None
+    pub organization_id: Option<str> = .None
+    pub labels: Option<str> = .None
+    pub status: Option<str> = .None
+    pub system_time: Option<i64> = .None
+    pub acquirer: Option<str> = .None
+    pub contact_name: Option<str> = .None
+    pub contact_surname: Option<str> = .None
+}
+
+/// One page of submerchants.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantListResponse {
+    pub page: Option<i64> = .None
+    pub per_page: Option<i64> = .None
+    pub total: Option<i64> = .None
+    pub total_pages: Option<i64> = .None
+    pub row: Option<Vec<SubmerchantListItem>> = .None
+}
+
+/// A row of `SubmerchantListResponse`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantListItem {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub email: Option<str> = .None
+    pub submerchant_type: Option<str> = .None
+    pub submerchant_key: Option<str> = .None
+    pub labels: Option<str> = .None
+    pub status: Option<str> = .None
+    pub acquirer: Option<str> = .None
+}
+
+/// One page of suborganizations.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SuborganizationListResponse {
+    pub page: Option<i64> = .None
+    pub per_page: Option<i64> = .None
+    pub total: Option<i64> = .None
+    pub total_pages: Option<i64> = .None
+    pub rows: Option<Vec<SuborganizationListItem>> = .None
+}
+
+/// A row of `SuborganizationListResponse`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SuborganizationListItem {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub address: Option<str> = .None
+    pub city: Option<str> = .None
+    pub country: Option<str> = .None
+    pub phone: Option<str> = .None
+    pub currency: Option<str> = .None
+    pub logo: Option<str> = .None
+}
+
+/// A suborganization.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SuborganizationDetail {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub parent_id: Option<str> = .None
+    pub public_status: Option<i64> = .None
+    pub availability_status: Option<i64> = .None
+    pub created_at: Option<str> = .None
+    pub updated_at: Option<str> = .None
+}
+
+/// The suborganization of a submerchant.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantSuborganizationMapping {
+    pub submerchant_id: Option<str> = .None
+    pub suborganization_id: Option<str> = .None
+}
+
+/// The submerchant of a suborganization.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SuborganizationSubmerchantMapping {
+    pub suborganization_id: Option<str> = .None
+    pub submerchant_id: Option<str> = .None
+}
+
+/// Asks to approve or disapprove the settlement of an item payment.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantPaymentAction {
+    pub locale: str = ""
+    pub conversation_id: str = ""
+    pub payment_transaction_id: str
+    pub acquirer: str = ""
+}
+
+/// The result of a settlement action. Check `status` and keep `operation_id`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantPaymentActionResponse {
+    pub operation_id: Option<str> = .None
+    pub status: Option<str> = .None
+    pub locale: Option<str> = .None
+    pub system_time: Option<i64> = .None
+    pub conversation_id: Option<str> = .None
+    pub payment_transaction_id: Option<str> = .None
+    pub acquirer: Option<str> = .None
+}
+
+/// Changes the seller or the payout of a completed marketplace item.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantPaymentItemUpdate {
+    pub locale: str = ""
+    pub conversation_id: str = ""
+    pub payment_transaction_id: str
+    pub sub_merchant_key: str = ""
+    pub sub_merchant_price: str = ""
+    pub acquirer: str = ""
+}
+
+/// The result of changing a payout. Check `status` and keep `operation_id`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantPaymentItemUpdateResponse {
+    pub operation_id: Option<str> = .None
+    pub status: Option<str> = .None
+    pub locale: Option<str> = .None
+    pub system_time: Option<i64> = .None
+    pub conversation_id: Option<str> = .None
+    pub payment_transaction_id: Option<str> = .None
+}
+
+/// A business event of a marketplace item.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantPayoutEventRequest {
+    pub idempotency_key: str
+    pub order_reference: str
+    pub item_id: str
+    pub event_type: str
+    /// RFC 3339.
+    @std.Json(omit_empty) pub occurred_at: Option<str> = .None
+    /// Any JSON object.
+    @std.Json(omit_empty) pub payload: Option<std.json.Value> = .None
+}
+
+/// A recorded business event.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubmerchantPayoutEventResponse {
+    pub id: Option<str> = .None
+    pub idempotency_key: Option<str> = .None
+    pub order_reference: Option<str> = .None
+    pub item_id: Option<str> = .None
+    pub event_type: Option<str> = .None
+    pub occurred_at: Option<str> = .None
+    pub payload: Option<std.json.Value> = .None
+}
+
+/// Creates a submerchant.
+pub fn Client.create_submerchant(c: Client, payload: SubmerchantCreateRequest) -> SubmerchantMutationResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/submerchants", payload)?
+}
+
+/// Reads a submerchant.
+pub fn Client.get_submerchant(c: Client, id: str) -> Submerchant needs { http.Client } fails { Error } {
+    get(c, "/submerchants/${segment(id)}")?
+}
+
+/// Lists submerchants.
+pub fn Client.list_submerchants(c: Client, page: i64, per_page: i64) -> SubmerchantListResponse
+    needs { http.Client } fails { Error }
+{
+    get(c, "/submerchants?${page_query(page, per_page)}")?
+}
+
+/// Replaces a submerchant's values.
+pub fn Client.update_submerchant(c: Client, id: str, payload: SubmerchantUpdateRequest) -> SubmerchantMutationResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Patch, "/submerchants/${segment(id)}", payload)?
+}
+
+/// Deletes a submerchant.
+pub fn Client.delete_submerchant(c: Client, id: str) -> SubmerchantMutationResponse
+    needs { http.Client } fails { Error }
+{
+    delete(c, "/submerchants/${segment(id)}")?
+}
+
+/// Lists suborganizations.
+pub fn Client.get_suborganizations(c: Client, page: i64, per_page: i64) -> SuborganizationListResponse
+    needs { http.Client } fails { Error }
+{
+    get(c, "/organization/suborganizations?${page_query(page, per_page)}")?
+}
+
+/// Reads a suborganization's ID and name. `get_suborganization_detail` reads every field.
+pub fn Client.get_suborganization(c: Client, id: str) -> SuborganizationListItem needs { http.Client } fails { Error } {
+    get(c, "/organization/suborganizations/${segment(id)}")?
+}
+
+/// Reads a suborganization.
+pub fn Client.get_suborganization_detail(c: Client, id: str) -> SuborganizationDetail
+    needs { http.Client } fails { Error }
+{
+    get(c, "/organization/suborganizations/${segment(id)}")?
+}
+
+/// Finds the suborganization of a submerchant.
+pub fn Client.get_suborganization_by_submerchant(c: Client, submerchant_id: str) -> SubmerchantSuborganizationMapping
+    needs { http.Client } fails { Error }
+{
+    get(c, "/submerchants/${segment(submerchant_id)}/suborganization")?
+}
+
+/// Finds the submerchant of a suborganization.
+pub fn Client.get_submerchant_by_suborganization(c: Client, suborganization_id: str) -> SuborganizationSubmerchantMapping
+    needs { http.Client } fails { Error }
+{
+    get(c, "/organization/suborganizations/${segment(suborganization_id)}/submerchant")?
+}
+
+/// Sends an item's stored payout to the approval workflow, which answers before settlement.
+///
+/// Prefer `approve_marketplace_payouts`, which names the payout itself.
+pub fn Client.approve_submerchant_payment(c: Client, payload: SubmerchantPaymentAction) -> SubmerchantPaymentActionResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/submerchants/payment/approve", payload)?
+}
+
+/// Withdraws the approval of an item's stored payout. Check `status` and keep `operation_id`.
+pub fn Client.disapprove_submerchant_payment(c: Client, payload: SubmerchantPaymentAction) -> SubmerchantPaymentActionResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/submerchants/payment/disapprove", payload)?
+}
+
+/// Changes a stored payout. Check `status` and keep `operation_id`.
+pub fn Client.update_submerchant_payment_item(c: Client, payload: SubmerchantPaymentItemUpdate) -> SubmerchantPaymentItemUpdateResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Put, "/submerchants/payment/item", payload)?
+}
+
+/// Records a business event of a marketplace item. Time gates, approval and settlement stay
+/// separate.
+pub fn Client.record_submerchant_payout_event(c: Client, payload: SubmerchantPayoutEventRequest) -> SubmerchantPayoutEventResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/submerchant-payout-events", payload)?
+}

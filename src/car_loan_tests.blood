@@ -1,0 +1,52 @@
+namespace tapsilat
+
+test "car_loan_providers sends an empty object" {
+    provide { http.Client.Stub(answers(r#"{"response_code":"00","providers":[]}"#)) } {
+        let got = api().car_loan_providers()?
+        assert got.providers.is_some()
+        expect_sent(0, .Post, "$API/loan/car/providers", r#"{}"#)
+    }
+}
+
+test "car_loan_check_limit" {
+    provide { http.Client.Stub(answers(r#"{"vehicle_value":750000,"offers":[]}"#)) } {
+        let got = api().car_loan_check_limit(CarLoanCheckLimitRequest {
+            tckn: "10000000146"
+            requested_amount: .Some(500000.5)
+            max_term: .Some(24)
+            vehicle: .Some(CarLoanVehicle { model: "X", year: .Some(2024) })
+        })?
+        assert got.vehicle_value == .Some(750000.0)
+        expect_sent(0, .Post, "$API/loan/car/limit", r#"{"tckn":"10000000146","requested_amount":500000.5,"max_term":24,"vehicle":{"model":"X","year":2024}}"#)
+    }
+}
+
+test "car_loan_payment_plan" {
+    provide { http.Client.Stub(answers(r#"{"acquirer_name":"Bank"}"#)) } {
+        let got = api().car_loan_payment_plan(CarLoanPaymentPlanRequest { credential_id: "cred-1", offer_id: "offer-1", term: 24 })?
+        assert got.acquirer_name == .Some("Bank")
+        expect_sent(0, .Post, "$API/loan/car/payment-plan", r#"{"credential_id":"cred-1","offer_id":"offer-1","term":24}"#)
+    }
+}
+
+test "car_loan_apply" {
+    provide { http.Client.Stub(answers(r#"{"redirect_url":"https://example.com/apply","form_data":{"a":"1"}}"#)) } {
+        let got = api().car_loan_apply(CarLoanApplyRequest {
+            credential_id: "cred-1"
+            offer_id: "offer-1"
+            term: 24
+            callback_url: "https://example.com/cb"
+        })?
+        assert got.redirect_url == .Some("https://example.com/apply")
+        assert (got.form_data ?? Map.new()).get_cloned("a") == .Some("1")
+        expect_sent(0, .Post, "$API/loan/car/apply", r#"{"credential_id":"cred-1","offer_id":"offer-1","term":24,"callback_url":"https://example.com/cb"}"#)
+    }
+}
+
+test "car_loan_status" {
+    provide { http.Client.Stub(answers(r#"{"is_approved":true}"#)) } {
+        let got = api().car_loan_status(CarLoanStatusRequest { credential_id: "cred-1", application_id: "app-1" })?
+        assert got.is_approved == .Some(true)
+        expect_sent(0, .Post, "$API/loan/car/status", r#"{"credential_id":"cred-1","application_id":"app-1"}"#)
+    }
+}

@@ -1,0 +1,176 @@
+namespace tapsilat
+
+/// The organization's settings.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrganizationSettings {
+    pub ttl: Option<u64> = .None
+    pub retry_count: Option<u64> = .None
+    pub allow_payment: Option<bool> = .None
+    pub session_ttl: Option<u64> = .None
+    pub custom_checkout: Option<bool> = .None
+    pub domain_address: Option<str> = .None
+    pub checkout_domain: Option<str> = .None
+    pub subscription_domain: Option<str> = .None
+    pub has_kyc_kyx_template: Option<bool> = .None
+    pub has_kyb_kyx_template: Option<bool> = .None
+    pub is_money_transfer_partner: Option<bool> = .None
+}
+
+/// The organization's currencies.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrganizationCurrenciesResponse {
+    pub currencies: Option<Vec<OrganizationCurrency>> = .None
+}
+
+/// A currency of the organization. `currency_unit` is the unit such as `TRY`, `id` its UUID.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrganizationCurrency {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub code: Option<str> = .None
+    pub symbol: Option<str> = .None
+    pub currency_unit: Option<str> = .None
+}
+
+/// The currencies an organization can add.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrganizationCurrencyPresetsResponse {
+    pub items: Option<Vec<OrganizationCurrencyPreset>> = .None
+}
+
+/// A currency that `Client.create_organization_currency` accepts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrganizationCurrencyPreset {
+    pub currency_code: Option<str> = .None
+    pub currency_unit: Option<str> = .None
+    pub name: Option<str> = .None
+    pub minor_unit: Option<i64> = .None
+}
+
+/// The result of adding a currency.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CreateOrganizationCurrencyResponse {
+    pub code: Option<u64> = .None
+    pub message: Option<str> = .None
+    pub created: Option<bool> = .None
+    pub currency: Option<OrganizationCurrency> = .None
+}
+
+/// An organization user to create.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrgCreateUserRequest {
+    @std.Json(omit_empty) pub email: str = ""
+    @std.Json(omit_empty) pub identity_number: str = ""
+    @std.Json(omit_empty) pub phone: str = ""
+    @std.Json(omit_empty) pub first_name: str = ""
+    @std.Json(omit_empty) pub last_name: str = ""
+    @std.Json(omit_empty) pub reference_id: str = ""
+    @std.Json(omit_empty) pub conversation_id: str = ""
+    @std.Json(omit_empty) pub is_mail_verified: Option<bool> = .None
+}
+
+/// A created organization user.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrgCreateUserResponse {
+    pub code: Option<u64> = .None
+    pub message: Option<str> = .None
+    pub user_id: Option<str> = .None
+}
+
+/// An access token to create for an organization user.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrgUserTokenCreateRequest {
+    @std.Json(omit_empty) pub email: str = ""
+    /// The token's lifetime in minutes.
+    @std.Json(omit_empty) pub expire: Option<u32> = .None
+    @std.Json(omit_empty) pub invalidate_old_tokens: Option<bool> = .None
+    @std.Json(omit_empty) pub user_id: str = ""
+}
+
+/// A created access token. It can't be printed, so that a log line never carries the token.
+@derive(std.Json, std.Eq)
+pub struct OrgUserTokenCreateResponse {
+    pub code: Option<u64> = .None
+    pub message: Option<str> = .None
+    pub token: Option<str> = .None
+    pub user_id: Option<str> = .None
+}
+
+/// Reads the organization's settings.
+pub fn Client.get_organization_settings(c: Client) -> OrganizationSettings needs { http.Client } fails { Error } {
+    get(c, "/organization/settings")?
+}
+
+/// Lists the organization's currencies.
+pub fn Client.get_organization_currencies(c: Client) -> OrganizationCurrenciesResponse
+    needs { http.Client } fails { Error }
+{
+    get(c, "/organization/currencies")?
+}
+
+/// Lists the currencies an organization can add.
+pub fn Client.list_organization_currency_presets(c: Client) -> OrganizationCurrencyPresetsResponse
+    needs { http.Client } fails { Error }
+{
+    get(c, "/organization/currency-presets")?
+}
+
+/// Adds a currency to the organization by its code.
+pub fn Client.create_organization_currency(c: Client, currency_code: str) -> CreateOrganizationCurrencyResponse
+    needs { http.Client } fails { Error }
+{
+    let code = std.text.ascii_upper_str(currency_code.trim())
+    call_raw(c, .Post, "/organization/currencies", .Some(string_object("currency_code", code)))?
+}
+
+/// Creates a user in the organization.
+pub fn Client.create_organization_user(c: Client, payload: OrgCreateUserRequest) -> OrgCreateUserResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/organization/user/create", payload)?
+}
+
+/// Creates an access token for an organization user.
+pub fn Client.create_organization_user_token(c: Client, payload: OrgUserTokenCreateRequest) -> OrgUserTokenCreateResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/organization/user/token", payload)?
+}
+
+/// The organization's currency IDs by unit, such as `TRY`. Keep the map to resolve several units
+/// with one request.
+pub fn Client.currency_ids(c: Client) -> Map<str, str> needs { http.Client } fails { Error } {
+    let ids: Map<str, str> = Map.new()
+    for currency in c.get_organization_currencies()?.currencies ?? [] {
+        let unit = std.text.ascii_upper_str((currency.currency_unit ?? "").trim())
+        let id = currency.id.clone() ?? ""
+        if !unit.is_empty() && !id.trim().is_empty() { ids.insert(unit, id) }
+    }
+    ids
+}
+
+/// The UUID of an organization currency. A UUID comes back in lowercase without a request; a unit
+/// such as `TRY` is looked up on each call, so use `currency_ids` for several.
+///
+/// Most endpoints take units directly. This is only needed where a UUID is required.
+pub fn Client.resolve_currency_id(c: Client, reference: str) -> str needs { http.Client } fails { Error } {
+    let trimmed = reference.trim()
+    if trimmed.is_empty() { fail .Validation { message: "currency_id is required" } }
+    if is_uuid(trimmed) { return std.text.ascii_lower_str(trimmed) }
+    let ids = c.currency_ids()?
+    if ids.get_cloned(std.text.ascii_upper_str(trimmed)) is .Some(id) { return id }
+    fail .Validation {
+        message: "unknown currency reference \"$reference\"; use a currency UUID or organization currency unit"
+    }
+}
+
+/// Whether `text` is a UUID in its usual form of 8-4-4-4-12 hex digits.
+priv fn is_uuid(text: str) -> bool {
+    if text.len() != 36 { return false }
+    for i in 0..text.len() {
+        let dash = i == 8 || i == 13 || i == 18 || i == 23
+        if dash && text.byte(i) != '-' { return false }
+        if !dash && !std.text.is_ascii_hexdigit(text.byte(i)) { return false }
+    }
+    true
+}

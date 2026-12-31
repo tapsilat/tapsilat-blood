@@ -1,0 +1,122 @@
+namespace tapsilat
+
+test "list_vpos" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"name":"POS"}]}"#)) } {
+        let got = api().list_vpos(1, 20)?
+        assert (got.rows ?? [])[0].name == .Some("POS")
+        expect_sent(0, .Get, "$API/vpos?page=1&per_page=20", "")
+    }
+}
+
+test "list_vpos_with_filter" {
+    provide { http.Client.Stub(answers(r#"{"total":0}"#)) } {
+        let got = api().list_vpos_with_filter(1, 20, VposListFilter { suborganization_id: "sub 1" })?
+        assert got.total == .Some(0)
+        expect_sent(0, .Get, "$API/vpos?page=1&per_page=20&suborganization_id=sub+1", "")
+    }
+}
+
+test "create_vpos" {
+    provide { http.Client.Stub(answers(r#"{"message":"created"}"#)) } {
+        let got = api().create_vpos(VposCreateRequest { name: "POS", currencies: ["TRY"], card_schemes: ["visa"] })?
+        assert got.message == .Some("created")
+        expect_sent(0, .Post, "$API/vpos", r#"{"name":"POS","bank_name":"","env_mode":"","merchant":"","merchant_code":"","merchant_key":"","auth_key":"","terminal":"","company":"","username":"","password":"","store_key":"","api_key":"","api_secret":"","guid":"","pid":"","client_id":"","client_code":"","type":"","block_date":0,"priority":0,"main":false,"force_three_d":false,"marketplace":false,"pf":false,"payment_mode":"","prefix":"","acquirer_id":"","card_schemes":["visa"],"currencies":["TRY"],"failover":false,"pf_id":"","redirect_uri":"","tls":false,"tls_key":"","tls_cert":"","root_ca":"","main_installment":false,"main_without_installment":false}"#)
+    }
+}
+
+test "get_vpos" {
+    provide { http.Client.Stub(answers(r#"{"id":"v_1","name":"Akbank POS","bank_name":"Akbank","env_mode":"test","provider":"akbank","payment_mode":"3d","merchant":"m_1","terminal":"t_1","acquirer_id":"acq_1","card_schemes":["visa","mastercard"],"currencies":["9f4050e8-1111-4f25-b4ef-aaaaaaaaaaaa"]}"#)) } {
+        let got = api().get_vpos("a/b 1")?
+        assert got.name.is_some()
+        expect_sent(0, .Get, "$API/vpos/a%2Fb%201", "")
+    }
+}
+
+test "update_vpos" {
+    provide { http.Client.Stub(answers(r#"{"message":"updated"}"#)) } {
+        let got = api().update_vpos("a/b 1", VposUpdateRequest {
+            name: "POS"
+            currencies: ["TRY"]
+            card_schemes: ["visa"]
+            priority: 2
+        })?
+        assert got.message == .Some("updated")
+        expect_sent(0, .Patch, "$API/vpos/a%2Fb%201", r#"{"name":"POS","bank_name":"","env_mode":"","merchant":"","merchant_code":"","merchant_key":"","auth_key":"","terminal":"","company":"","username":"","password":"","store_key":"","api_key":"","api_secret":"","guid":"","pid":"","client_id":"","client_code":"","type":"","block_date":0,"priority":2,"main":false,"force_three_d":false,"marketplace":false,"pf":false,"payment_mode":"","prefix":"","acquirer_id":"","card_schemes":["visa"],"currencies":["TRY"],"failover":false,"pf_id":"","redirect_uri":"","tls":false,"tls_key":"","tls_cert":"","root_ca":"","main_installment":false,"main_without_installment":false}"#)
+    }
+}
+
+test "delete_vpos" {
+    provide { http.Client.Stub(answers(r#"{"message":"deleted"}"#)) } {
+        let got = api().delete_vpos("a/b 1")?
+        assert got.message == .Some("deleted")
+        expect_sent(0, .Delete, "$API/vpos/a%2Fb%201", "")
+    }
+}
+
+test "list_vpos_acquirers" {
+    provide { http.Client.Stub(answers(r#"{"items":[{"name":"Bank"}]}"#)) } {
+        let got = api().list_vpos_acquirers()?
+        assert (got.items ?? [])[0].name == .Some("Bank")
+        expect_sent(0, .Get, "$API/vpos/acquirers", "")
+    }
+}
+
+test "list_card_schemes" {
+    provide { http.Client.Stub(answers(r#"{"items":[{"name":"visa"}]}"#)) } {
+        let got = api().list_card_schemes()?
+        assert (got.items ?? [])[0].name == .Some("visa")
+        expect_sent(0, .Get, "$API/vpos/card-schemes", "")
+    }
+}
+
+test "list_vpos_acquirer_templates" {
+    provide { http.Client.Stub(answers(r#"{"items":[]}"#)) } {
+        let got = api().list_vpos_acquirer_templates()?
+        assert got.items.is_some()
+        expect_sent(0, .Get, "$API/vpos/acquirer-templates", "")
+    }
+}
+
+test "list_vpos_submerchants" {
+    provide { http.Client.Stub(answers(r#"{"page":1,"per_page":10,"total":1,"total_pages":1,"rows":[{"id":"vs_1","external_reference_id":"ext_1","submerchant_id":"sub_1","terminal_no":"1234","vpos_id":"v_1"}]}"#)) } {
+        let got = api().list_vpos_submerchants(1, 20, "vpos-1", "ext 1")?
+        assert (got.rows ?? []).len() > 0
+        expect_sent(0, .Get, "$API/vpos-submerchant?page=1&per_page=20&vpos_id=vpos-1&external_reference_id=ext+1", "")
+    }
+}
+
+test "create_vpos_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"message":"created"}"#)) } {
+        let got = api().create_vpos_submerchant(VposSubmerchantCreateRequest {
+            submerchant_id: "sub-1"
+            vpos_id: "vpos-1"
+            terminal_no: "1234"
+        })?
+        assert got.message == .Some("created")
+        expect_sent(0, .Post, "$API/vpos-submerchant", r#"{"external_reference_id":"","submerchant_id":"sub-1","terminal_no":"1234","vpos_id":"vpos-1","mcc":"","tax_id":"","national_id":"","title":"","switch_id":"","city":"","country":"","country_isocode":"","postal_code":"","address":"","submerchant_url":"","submerchant_nin":""}"#)
+    }
+}
+
+test "get_vpos_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"terminal_no":"1234"}"#)) } {
+        let got = api().get_vpos_submerchant("a/b 1")?
+        assert got.terminal_no == .Some("1234")
+        expect_sent(0, .Get, "$API/vpos-submerchant/a%2Fb%201", "")
+    }
+}
+
+test "update_vpos_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"message":"updated"}"#)) } {
+        let got = api().update_vpos_submerchant("a/b 1", VposSubmerchantUpdateRequest { terminal_no: "1234" })?
+        assert got.message == .Some("updated")
+        expect_sent(0, .Patch, "$API/vpos-submerchant/a%2Fb%201", r#"{"external_reference_id":"","submerchant_id":"","terminal_no":"1234","mcc":"","tax_id":"","national_id":"","title":"","switch_id":""}"#)
+    }
+}
+
+test "delete_vpos_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"message":"deleted"}"#)) } {
+        let got = api().delete_vpos_submerchant("a/b 1")?
+        assert got.message == .Some("deleted")
+        expect_sent(0, .Delete, "$API/vpos-submerchant/a%2Fb%201", "")
+    }
+}
