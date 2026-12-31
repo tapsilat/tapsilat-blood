@@ -1,0 +1,257 @@
+namespace tapsilat
+
+/// A marketplace seller to create.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSubmerchantCreateRequest {
+    /// The accounts to register the seller with, all in one environment; an empty list creates only
+    /// the seller. It can't be combined with `vpos_id`.
+    @std.Json(omit_empty) pub provider_accounts: Option<Vec<MarketplaceAccountTarget>> = .None
+    pub locale: str = ""
+    pub conversation_id: str = ""
+    pub name: str = ""
+    pub email: str = ""
+    pub gsm_number: str = ""
+    pub address: str = ""
+    pub iban: str = ""
+    pub tax_office: str = ""
+    pub legal_company_title: str = ""
+    pub currency_id: str = ""
+    pub sub_merchant_external_id: str = ""
+    pub identity_number: str = ""
+    pub sub_merchant_type: str = ""
+    pub tax_number: str = ""
+    @std.Json(omit_empty) pub labels: Vec<str> = []
+    pub status: str = ""
+    pub system_time: i64 = 0
+    pub contact_name: str = ""
+    pub contact_surname: str = ""
+    /// Registers the seller with only this account, in its configured environment. Without it and
+    /// `provider_accounts`, only the seller is created.
+    @std.Json(omit_empty) pub vpos_id: str = ""
+    @std.Json(omit_empty) pub approval_mode: Option<str> = .None
+    @std.Json(omit_empty) pub release_policy_id: Option<str> = .None
+    @std.Json(omit_empty) pub idempotency_key: str = ""
+}
+
+/// An account to register a seller with.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceAccountTarget {
+    pub vpos_id: str
+    pub environment: str
+}
+
+/// A created seller. Check `provisionings` for each account's readiness.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSubmerchantCreateResponse {
+    pub id: Option<str> = .None
+    pub suborganization_id: Option<str> = .None
+    pub vpos_submerchant_id: Option<str> = .None
+    pub routing_reference: Option<str> = .None
+    pub provisionings: Option<Vec<MarketplaceSubmerchantProvisioning>> = .None
+}
+
+/// A seller's registration with one account.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSubmerchantProvisioning {
+    pub vpos_id: Option<str> = .None
+    pub vpos_submerchant_id: Option<str> = .None
+    pub provider: Option<str> = .None
+    pub status: Option<str> = .None
+    pub provider_submerchant_key: Option<str> = .None
+    pub retryable: Option<bool> = .None
+    pub error_message: Option<str> = .None
+}
+
+/// A marketplace seller. `revision` goes into the next `MarketplaceProfileUpdate`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSeller {
+    pub id: Option<str> = .None
+    pub routing_reference: Option<str> = .None
+    pub revision: Option<str> = .None
+    pub name: Option<str> = .None
+    pub email: Option<str> = .None
+    pub gsm_number: Option<str> = .None
+    pub address: Option<str> = .None
+    pub iban: Option<str> = .None
+    pub currency_id: Option<str> = .None
+    pub sub_merchant_type: Option<str> = .None
+    pub sub_merchant_external_id: Option<str> = .None
+    pub identity_number: Option<str> = .None
+    pub tax_number: Option<str> = .None
+    pub tax_office: Option<str> = .None
+    pub legal_company_title: Option<str> = .None
+    pub contact_name: Option<str> = .None
+    pub contact_surname: Option<str> = .None
+    pub locale: Option<str> = .None
+    pub conversation_id: Option<str> = .None
+    pub status: Option<str> = .None
+    pub labels: Option<Vec<str>> = .None
+    pub approval_mode: Option<str> = .None
+    pub release_policy_id: Option<str> = .None
+}
+
+/// One page of sellers.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSellerList {
+    pub rows: Option<Vec<MarketplaceSeller>> = .None
+    pub page: Option<i64> = .None
+    pub per_page: Option<i64> = .None
+    pub total: Option<i64> = .None
+    pub total_pages: Option<i64> = .None
+}
+
+/// Whether the new profile needs a review first.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceProfileUpdateResponse {
+    pub approval_required: Option<bool> = .None
+}
+
+/// The selected accounts' seller contracts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceContracts {
+    pub contracts: Option<Map<str, MarketplaceSellerContract>> = .None
+}
+
+/// What an account needs from a seller.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSellerContract {
+    pub supported: Option<bool> = .None
+    pub remote: Option<bool> = .None
+    pub fields: Option<Map<str, bool>> = .None
+    pub immutable_fields: Option<Vec<str>> = .None
+    pub currencies: Option<Vec<str>> = .None
+}
+
+/// A seller's accounts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSellerAccounts {
+    pub rows: Option<Vec<MarketplaceSellerAccount>> = .None
+}
+
+/// A seller's registration, synchronization and available actions on one account.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSellerAccount {
+    pub vpos_id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub provider: Option<str> = .None
+    pub environment: Option<str> = .None
+    pub eligible: Option<bool> = .None
+    pub mapped: Option<bool> = .None
+    pub status: Option<str> = .None
+    pub attempts: Option<u64> = .None
+    pub updated_at: Option<str> = .None
+    pub error_message: Option<str> = .None
+    pub retryable: Option<bool> = .None
+    pub revision: Option<str> = .None
+    pub seller_revision: Option<str> = .None
+    pub account_revision: Option<str> = .None
+    pub actions: Option<Vec<str>> = .None
+    pub contracts: Option<Map<str, MarketplaceSellerContract>> = .None
+    pub contract_error: Option<str> = .None
+    pub sync: Option<MarketplaceSynchronization> = .None
+    pub registration_profile_changed: Option<bool> = .None
+    pub registration_missing_fields: Option<Vec<str>> = .None
+    pub provider_submerchant_key: Option<str> = .None
+}
+
+/// The synchronization of a seller's profile with an account.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceSynchronization {
+    pub status: Option<str> = .None
+    pub operation: Option<str> = .None
+    pub error_message: Option<str> = .None
+    pub needs_update: Option<bool> = .None
+    pub attempts: Option<u64> = .None
+    pub verified_at: Option<str> = .None
+    pub missing_fields: Option<Vec<str>> = .None
+}
+
+/// Runs one of an account's listed `actions`, at its latest `revision` and `environment`. `retry`
+/// sends the original snapshot again; `resubmit` registers the current saved profile.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceAccountAction {
+    pub action: str
+    pub environment: str
+    pub revision: str
+}
+
+/// Replaces a seller's saved profile at `revision`, the one `MarketplaceSeller.revision` carries.
+/// Leave out `provider_accounts` and `vpos_id`: an update can't select accounts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceProfileUpdate {
+    @std.Json(flatten: true) pub profile: MarketplaceSubmerchantCreateRequest
+    pub revision: str
+}
+
+/// Which seller contracts to read.
+@derive(std.Eq, std.Show)
+pub struct MarketplaceContractFilter {
+    /// A currency UUID or a unit such as `TRY`.
+    pub currency_id: str = ""
+    pub seller_type: str = ""
+    pub operation: str = ""
+    pub vpos_ids: Vec<str> = []
+}
+
+/// Creates a seller. Check `provisionings` for each account's readiness.
+pub fn Client.create_marketplace_submerchant(c: Client, payload: MarketplaceSubmerchantCreateRequest) -> MarketplaceSubmerchantCreateResponse
+    needs { http.Client } fails { Error }
+{
+    call_v2(c, .Post, "/submerchants", payload)?
+}
+
+/// Lists the organization's sellers.
+pub fn Client.list_marketplace_submerchants(c: Client, page: i64, per_page: i64) -> MarketplaceSellerList
+    needs { http.Client } fails { Error }
+{
+    c.list_marketplace_submerchants_by_external_id(page, per_page, "")?
+}
+
+/// Lists the seller with exactly this external ID, or every seller when it is empty.
+pub fn Client.list_marketplace_submerchants_by_external_id(
+    c: Client, page: i64, per_page: i64, external_id: str,
+) -> MarketplaceSellerList needs { http.Client } fails { Error } {
+    let query = page_query(page, per_page)
+    push_filter(mut query, "external_id", external_id)
+    get_v2(c, "/submerchants?$query")?
+}
+
+/// Reads a seller's profile and its revision.
+pub fn Client.get_marketplace_submerchant(c: Client, id: str) -> MarketplaceSeller
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/submerchants/${segment(id)}")?
+}
+
+/// Replaces a seller's profile, and says whether it needs a review first.
+pub fn Client.update_marketplace_submerchant(c: Client, id: str, input: MarketplaceProfileUpdate) -> MarketplaceProfileUpdateResponse
+    needs { http.Client } fails { Error }
+{
+    call_v2(c, .Patch, "/submerchants/${segment(id)}", input)?
+}
+
+/// Reads what the selected accounts need for a seller operation.
+pub fn Client.get_marketplace_seller_contracts(c: Client, filter: MarketplaceContractFilter) -> MarketplaceContracts
+    needs { http.Client } fails { Error }
+{
+    let query: str = ""
+    push_param(mut query, "currency_id", filter.currency_id)
+    push_param(mut query, "seller_type", filter.seller_type)
+    push_param(mut query, "operation", filter.operation)
+    for id in filter.vpos_ids { push_param(mut query, "vpos_id", id) }
+    get_v2(c, "/marketplace/seller-contracts?$query")?
+}
+
+/// Lists a seller's accounts with their registration, synchronization and available actions.
+pub fn Client.get_marketplace_seller_accounts(c: Client, id: str) -> MarketplaceSellerAccounts
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/submerchants/${segment(id)}/providers")?
+}
+
+/// Runs an available action on one of a seller's accounts.
+pub fn Client.run_marketplace_seller_account_action(
+    c: Client, id: str, vpos_id: str, input: MarketplaceAccountAction,
+) -> MarketplaceSubmerchantProvisioning needs { http.Client } fails { Error } {
+    call_v2(c, .Post, "/submerchants/${segment(id)}/providers/${segment(vpos_id)}/actions", input)?
+}

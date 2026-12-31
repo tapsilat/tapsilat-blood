@@ -1,0 +1,328 @@
+namespace tapsilat
+
+/// A payout to a seller. `revision` goes into the next `MarketplacePayoutOperationInput`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplacePayout {
+    pub revision: Option<str> = .None
+    pub active_operation_id: Option<str> = .None
+    pub id: Option<str> = .None
+    pub provider: Option<str> = .None
+    pub organization_id: Option<str> = .None
+    pub submerchant_id: Option<str> = .None
+    pub submerchant_name: Option<str> = .None
+    pub order_id: Option<str> = .None
+    pub order_reference_id: Option<str> = .None
+    pub order_display: Option<str> = .None
+    pub amount: Option<str> = .None
+    pub currency: Option<str> = .None
+    pub approval_mode: Option<str> = .None
+    pub approval_rule_id: Option<str> = .None
+    pub approval_rule_name: Option<str> = .None
+    pub release_policy_id: Option<str> = .None
+    pub release_policy_name: Option<str> = .None
+    pub eligibility_status: Option<str> = .None
+    pub required_event: Option<str> = .None
+    pub item_id: Option<str> = .None
+    pub business_eligible_at: Option<str> = .None
+    pub eligible_at: Option<str> = .None
+    pub release_status: Option<str> = .None
+    pub status: Option<str> = .None
+    pub provider_reference: Option<str> = .None
+    pub attempts: Option<u64> = .None
+    pub released_at: Option<str> = .None
+    pub created_at: Option<str> = .None
+    pub error_message: Option<str> = .None
+}
+
+/// One page of payouts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplacePayoutList {
+    pub rows: Option<Vec<MarketplacePayout>> = .None
+    pub page: Option<i64> = .None
+    pub per_page: Option<i64> = .None
+    pub total: Option<i64> = .None
+    pub total_pages: Option<i64> = .None
+}
+
+/// The payouts to approve.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplacePayoutApproval {
+    pub ids: Vec<str>
+}
+
+/// The approval was taken in; the payout's own status reports when it completes.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplacePayoutAcceptance {
+    pub status: Option<str> = .None
+}
+
+/// A change to a payout, or the withdrawal of its approval.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplacePayoutOperationInput {
+    pub kind: str
+    /// Send the same key again to repeat a request safely.
+    pub idempotency_key: str
+    pub revision: str
+    @std.Json(omit_empty) pub seller_reference: str = ""
+    @std.Json(omit_empty) pub net_amount: str = ""
+}
+
+/// The receipt of a payout operation. Check `status` before treating it as complete.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplacePayoutOperation {
+    pub id: Option<str> = .None
+    pub payout_id: Option<str> = .None
+    pub kind: Option<str> = .None
+    pub status: Option<str> = .None
+    pub attempts: Option<u64> = .None
+    pub error_message: Option<str> = .None
+    pub created_at: Option<str> = .None
+    pub updated_at: Option<str> = .None
+}
+
+/// The organization's default approval mode for payouts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceApprovalSettings {
+    pub default_mode: str = ""
+}
+
+/// The organization's approval rules.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceApprovalPolicies {
+    pub rows: Option<Vec<MarketplaceApprovalPolicy>> = .None
+}
+
+/// An approval rule for payouts.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceApprovalPolicy {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub priority: Option<u64> = .None
+    pub enabled: Option<bool> = .None
+    pub provider: Option<str> = .None
+    pub min_amount: Option<str> = .None
+    pub max_amount: Option<str> = .None
+    pub currency_id: Option<str> = .None
+    pub submerchant_ids: Option<Vec<str>> = .None
+    pub labels_any: Option<Vec<str>> = .None
+    pub mode: Option<str> = .None
+}
+
+/// An approval rule to create, or to replace one with.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceApprovalPolicyInput {
+    pub name: str = ""
+    pub priority: u64 = 0
+    pub enabled: Option<bool> = .None
+    pub provider: str = ""
+    pub min_amount: Option<str> = .None
+    pub max_amount: Option<str> = .None
+    /// A currency UUID, or a unit such as `TRY`, which the SDK looks up first.
+    pub currency_id: str = ""
+    pub submerchant_ids: Vec<str> = []
+    pub labels_any: Vec<str> = []
+    pub mode: str = ""
+}
+
+/// The organization's release policies.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceReleasePolicies {
+    pub rows: Option<Vec<MarketplaceReleasePolicy>> = .None
+}
+
+/// When a payout may be released.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceReleasePolicy {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub enabled: Option<bool> = .None
+    pub default: Option<bool> = .None
+    pub minimum_delay_seconds: Option<i64> = .None
+    pub explicit_not_before: Option<str> = .None
+    pub required_external_event: Option<str> = .None
+}
+
+/// A release policy to create, or to replace one with.
+@derive(std.Json, std.Eq, std.Show)
+pub struct MarketplaceReleasePolicyInput {
+    pub name: str = ""
+    pub enabled: bool = false
+    pub default: bool = false
+    pub minimum_delay_seconds: i64 = 0
+    pub explicit_not_before: str = ""
+    pub required_external_event: str = ""
+}
+
+/// Which payouts to list. An empty field doesn't filter.
+@derive(std.Eq, std.Show)
+pub struct MarketplacePayoutFilter {
+    pub page: i64 = 1
+    pub per_page: i64 = 10
+    pub order_id: str = ""
+    pub submerchant_id: str = ""
+    pub vpos_id: str = ""
+    pub provider: str = ""
+    pub status: str = ""
+    pub release_status: str = ""
+    pub approval_mode: str = ""
+    pub currency: str = ""
+    pub eligibility: str = ""
+    pub search: str = ""
+    pub min_amount: str = ""
+    pub max_amount: str = ""
+    pub start_date: str = ""
+    pub end_date: str = ""
+}
+
+/// Lists the organization's payouts and their release state.
+pub fn Client.list_marketplace_payouts(c: Client, filter: MarketplacePayoutFilter) -> MarketplacePayoutList
+    needs { http.Client } fails { Error }
+{
+    let query = page_query(filter.page, filter.per_page)
+    push_filter(mut query, "order_id", filter.order_id)
+    push_filter(mut query, "submerchant_id", filter.submerchant_id)
+    push_filter(mut query, "vpos_id", filter.vpos_id)
+    push_filter(mut query, "provider", filter.provider)
+    push_filter(mut query, "status", filter.status)
+    push_filter(mut query, "release_status", filter.release_status)
+    push_filter(mut query, "approval_mode", filter.approval_mode)
+    push_filter(mut query, "currency", filter.currency)
+    push_filter(mut query, "eligibility", filter.eligibility)
+    push_filter(mut query, "search", filter.search)
+    push_filter(mut query, "min_amount", filter.min_amount)
+    push_filter(mut query, "max_amount", filter.max_amount)
+    push_filter(mut query, "start_date", filter.start_date)
+    push_filter(mut query, "end_date", filter.end_date)
+    get_v2(c, "/submerchant-payouts?$query")?
+}
+
+/// Reads a payout's eligibility, approval and settlement state.
+pub fn Client.get_marketplace_payout(c: Client, id: str) -> MarketplacePayout needs { http.Client } fails { Error } {
+    get_v2(c, "/submerchant-payouts/${segment(id)}")?
+}
+
+/// Sends payouts to the approval workflow. Their release conditions still apply.
+pub fn Client.approve_marketplace_payouts(c: Client, input: MarketplacePayoutApproval) -> MarketplacePayoutAcceptance
+    needs { http.Client } fails { Error }
+{
+    call_v2(c, .Post, "/submerchant-payouts/approve", input)?
+}
+
+/// Changes a payout or withdraws its approval. Check `status` before treating it as complete.
+pub fn Client.run_marketplace_payout_operation(c: Client, payout_id: str, input: MarketplacePayoutOperationInput) -> MarketplacePayoutOperation
+    needs { http.Client } fails { Error }
+{
+    call_v2(c, .Post, "/submerchant-payouts/${segment(payout_id)}/operations", input)?
+}
+
+/// Reads the receipt of a payout operation.
+pub fn Client.get_marketplace_payout_operation(c: Client, id: str) -> MarketplacePayoutOperation
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/marketplace/payout-operations/${segment(id)}")?
+}
+
+/// Checks an operation's result with the provider, without repeating the change.
+pub fn Client.reconcile_marketplace_payout_operation(c: Client, id: str) -> MarketplacePayoutOperation
+    needs { http.Client } fails { Error }
+{
+    decode(send_v2(c, .Post, "/marketplace/payout-operations/${segment(id)}/reconcile", .None)?)?
+}
+
+/// Repeats an unresolved change, after the server verified the provider's previous state.
+pub fn Client.retry_marketplace_payout_operation(c: Client, id: str) -> MarketplacePayoutOperation
+    needs { http.Client } fails { Error }
+{
+    decode(send_v2(c, .Post, "/marketplace/payout-operations/${segment(id)}/retry", .None)?)?
+}
+
+/// Reads the organization's default approval mode.
+pub fn Client.get_marketplace_approval_settings(c: Client) -> MarketplaceApprovalSettings
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/marketplace/approval-settings")?
+}
+
+/// Changes the organization's default approval mode.
+pub fn Client.update_marketplace_approval_settings(c: Client, input: MarketplaceApprovalSettings) -> MarketplaceApprovalSettings
+    needs { http.Client } fails { Error }
+{
+    call_v2(c, .Patch, "/marketplace/approval-settings", input)?
+}
+
+/// Lists the organization's approval rules.
+pub fn Client.list_marketplace_approval_policies(c: Client) -> MarketplaceApprovalPolicies
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/marketplace/approval-policies")?
+}
+
+/// Reads an approval rule.
+pub fn Client.get_marketplace_approval_policy(c: Client, id: str) -> MarketplaceApprovalPolicy
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/marketplace/approval-policies/${segment(id)}")?
+}
+
+/// Creates an approval rule. A `currency_id` given as a unit such as `TRY` is resolved first.
+pub fn Client.create_marketplace_approval_policy(c: Client, input: MarketplaceApprovalPolicyInput)
+    needs { http.Client } fails { Error }
+{
+    let body = approval_policy_body(c, input)?
+    let _ = send_v2(c, .Post, "/marketplace/approval-policies", .Some(body))?
+}
+
+/// Replaces an approval rule. A `currency_id` given as a unit such as `TRY` is resolved first.
+pub fn Client.update_marketplace_approval_policy(c: Client, id: str, input: MarketplaceApprovalPolicyInput)
+    needs { http.Client } fails { Error }
+{
+    let body = approval_policy_body(c, input)?
+    let _ = send_v2(c, .Patch, "/marketplace/approval-policies/${segment(id)}", .Some(body))?
+}
+
+/// Deletes an approval rule.
+pub fn Client.delete_marketplace_approval_policy(c: Client, id: str) needs { http.Client } fails { Error } {
+    let _ = send_v2(c, .Delete, "/marketplace/approval-policies/${segment(id)}", .None)?
+}
+
+/// Lists the organization's release policies.
+pub fn Client.list_marketplace_release_policies(c: Client) -> MarketplaceReleasePolicies
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/marketplace/release-policies")?
+}
+
+/// Reads a release policy.
+pub fn Client.get_marketplace_release_policy(c: Client, id: str) -> MarketplaceReleasePolicy
+    needs { http.Client } fails { Error }
+{
+    get_v2(c, "/marketplace/release-policies/${segment(id)}")?
+}
+
+/// Creates a release policy.
+pub fn Client.create_marketplace_release_policy(c: Client, input: MarketplaceReleasePolicyInput) -> MarketplaceReleasePolicy
+    needs { http.Client } fails { Error }
+{
+    call_v2(c, .Post, "/marketplace/release-policies", input)?
+}
+
+/// Replaces a release policy.
+pub fn Client.update_marketplace_release_policy(c: Client, id: str, input: MarketplaceReleasePolicyInput) -> MarketplaceReleasePolicy
+    needs { http.Client } fails { Error }
+{
+    call_v2(c, .Patch, "/marketplace/release-policies/${segment(id)}", input)?
+}
+
+/// Deletes a release policy.
+pub fn Client.delete_marketplace_release_policy(c: Client, id: str) needs { http.Client } fails { Error } {
+    let _ = send_v2(c, .Delete, "/marketplace/release-policies/${segment(id)}", .None)?
+}
+
+/// The JSON body of an approval rule, with its currency as a UUID. An empty one stays empty.
+priv fn approval_policy_body(c: Client, input: MarketplaceApprovalPolicyInput) -> str
+    needs { http.Client } fails { Error }
+{
+    if input.currency_id.trim().is_empty() { return std.json.encode(input) }
+    let currency_id = c.resolve_currency_id(input.currency_id)?
+    std.json.encode(MarketplaceApprovalPolicyInput { currency_id, ..input.clone() })
+}

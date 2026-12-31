@@ -1,0 +1,82 @@
+namespace tapsilat
+
+test "create_marketplace_submerchant tells no accounts from unset ones" {
+    provide { http.Client.Stub(answers(r#"{"id":"s-1","provisionings":[{"status":"ready"}]}"#)) } {
+        let got = api().create_marketplace_submerchant(MarketplaceSubmerchantCreateRequest {
+            name: "Seller"
+            currency_id: "TRY"
+            provider_accounts: .Some([])
+        })?
+        assert got.id == .Some("s-1")
+        assert (got.provisionings ?? [])[0].status == .Some("ready")
+        expect_sent(0, .Post, "/api/v2/submerchants", r#"{"provider_accounts":[],"locale":"","conversation_id":"","name":"Seller","email":"","gsm_number":"","address":"","iban":"","tax_office":"","legal_company_title":"","currency_id":"TRY","sub_merchant_external_id":"","identity_number":"","sub_merchant_type":"","tax_number":"","status":"","system_time":0,"contact_name":"","contact_surname":""}"#)
+    }
+}
+
+test "list_marketplace_submerchants" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"name":"Seller"}]}"#)) } {
+        let got = api().list_marketplace_submerchants(1, 20)?
+        assert (got.rows ?? [])[0].name == .Some("Seller")
+        expect_sent(0, .Get, "/api/v2/submerchants?page=1&per_page=20", "")
+    }
+}
+
+test "list_marketplace_submerchants_by_external_id" {
+    provide { http.Client.Stub(answers(r#"{"total":0}"#)) } {
+        let got = api().list_marketplace_submerchants_by_external_id(1, 20, "ext 1")?
+        assert got.total == .Some(0)
+        expect_sent(0, .Get, "/api/v2/submerchants?page=1&per_page=20&external_id=ext+1", "")
+    }
+}
+
+test "get_marketplace_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"name":"Seller","revision":"2026-01-15T10:30:00Z"}"#)) } {
+        let got = api().get_marketplace_submerchant("a/b 1")?
+        assert got.revision == .Some("2026-01-15T10:30:00Z")
+        expect_sent(0, .Get, "/api/v2/submerchants/a%2Fb%201", "")
+    }
+}
+
+test "update_marketplace_submerchant" {
+    provide { http.Client.Stub(answers(r#"{"approval_required":true}"#)) } {
+        let got = api().update_marketplace_submerchant("a/b 1", MarketplaceProfileUpdate {
+            profile: MarketplaceSubmerchantCreateRequest { name: "Seller" }
+            revision: "2026-01-15T10:30:00Z"
+        })?
+        assert got.approval_required == .Some(true)
+        expect_sent(0, .Patch, "/api/v2/submerchants/a%2Fb%201", r#"{"locale":"","conversation_id":"","name":"Seller","email":"","gsm_number":"","address":"","iban":"","tax_office":"","legal_company_title":"","currency_id":"","sub_merchant_external_id":"","identity_number":"","sub_merchant_type":"","tax_number":"","status":"","system_time":0,"contact_name":"","contact_surname":"","revision":"2026-01-15T10:30:00Z"}"#)
+    }
+}
+
+test "get_marketplace_seller_contracts" {
+    provide { http.Client.Stub(answers(r#"{"contracts":{"v-1":{"supported":true}}}"#)) } {
+        let got = api().get_marketplace_seller_contracts(MarketplaceContractFilter {
+            currency_id: "TRY"
+            seller_type: "PERSONAL"
+            operation: "create"
+            vpos_ids: ["v-1", "v-2"]
+        })?
+        assert got.contracts.is_some()
+        expect_sent(0, .Get, "/api/v2/marketplace/seller-contracts?currency_id=TRY&seller_type=PERSONAL&operation=create&vpos_id=v-1&vpos_id=v-2", "")
+    }
+}
+
+test "get_marketplace_seller_accounts" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"status":"ready","actions":["retry"]}]}"#)) } {
+        let got = api().get_marketplace_seller_accounts("a/b 1")?
+        assert (got.rows ?? [])[0].status == .Some("ready")
+        expect_sent(0, .Get, "/api/v2/submerchants/a%2Fb%201/providers", "")
+    }
+}
+
+test "run_marketplace_seller_account_action" {
+    provide { http.Client.Stub(answers(r#"{"status":"pending"}"#)) } {
+        let got = api().run_marketplace_seller_account_action("a/b 1", "v/1", MarketplaceAccountAction {
+            action: "retry"
+            environment: "test"
+            revision: "r-1"
+        })?
+        assert got.status == .Some("pending")
+        expect_sent(0, .Post, "/api/v2/submerchants/a%2Fb%201/providers/v%2F1/actions", r#"{"action":"retry","environment":"test","revision":"r-1"}"#)
+    }
+}

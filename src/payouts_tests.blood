@@ -1,0 +1,198 @@
+namespace tapsilat
+
+test "list_marketplace_payouts" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"amount":"90.50"}]}"#)) } {
+        let got = api().list_marketplace_payouts(MarketplacePayoutFilter {
+            page: 1
+            per_page: 20
+            order_id: "o"
+            submerchant_id: "s"
+            vpos_id: "v"
+            provider: "p"
+            status: "st"
+            release_status: "rs"
+            approval_mode: "am"
+            currency: "TRY"
+            eligibility: "e"
+            search: "a b"
+            min_amount: "1.5"
+            max_amount: "9.5"
+            start_date: "2026-01-01"
+            end_date: "2026-01-31"
+        })?
+        assert (got.rows ?? [])[0].amount == .Some("90.50")
+        expect_sent(0, .Get, "/api/v2/submerchant-payouts?page=1&per_page=20&order_id=o&submerchant_id=s&vpos_id=v&provider=p&status=st&release_status=rs&approval_mode=am&currency=TRY&eligibility=e&search=a+b&min_amount=1.5&max_amount=9.5&start_date=2026-01-01&end_date=2026-01-31", "")
+    }
+}
+
+test "get_marketplace_payout" {
+    provide { http.Client.Stub(answers(r#"{"amount":"90.50"}"#)) } {
+        let got = api().get_marketplace_payout("a/b 1")?
+        assert got.amount == .Some("90.50")
+        expect_sent(0, .Get, "/api/v2/submerchant-payouts/a%2Fb%201", "")
+    }
+}
+
+test "approve_marketplace_payouts" {
+    provide { http.Client.Stub(answers(r#"{"status":"accepted"}"#)) } {
+        let got = api().approve_marketplace_payouts(MarketplacePayoutApproval { ids: ["p-1", "p-2"] })?
+        assert got.status == .Some("accepted")
+        expect_sent(0, .Post, "/api/v2/submerchant-payouts/approve", r#"{"ids":["p-1","p-2"]}"#)
+    }
+}
+
+test "run_marketplace_payout_operation" {
+    provide { http.Client.Stub(answers(r#"{"id":"op-1","status":"pending"}"#)) } {
+        let got = api().run_marketplace_payout_operation("a/b 1", MarketplacePayoutOperationInput {
+            kind: "withdraw"
+            idempotency_key: "key-1"
+            revision: "2026-01-15T10:30:00Z"
+        })?
+        assert got.id == .Some("op-1")
+        expect_sent(0, .Post, "/api/v2/submerchant-payouts/a%2Fb%201/operations", r#"{"kind":"withdraw","idempotency_key":"key-1","revision":"2026-01-15T10:30:00Z"}"#)
+    }
+}
+
+test "get_marketplace_payout_operation" {
+    provide { http.Client.Stub(answers(r#"{"status":"succeeded"}"#)) } {
+        let got = api().get_marketplace_payout_operation("a/b 1")?
+        assert got.status == .Some("succeeded")
+        expect_sent(0, .Get, "/api/v2/marketplace/payout-operations/a%2Fb%201", "")
+    }
+}
+
+test "reconcile_marketplace_payout_operation sends no body" {
+    provide { http.Client.Stub(answers(r#"{"status":"succeeded"}"#)) } {
+        let got = api().reconcile_marketplace_payout_operation("a/b 1")?
+        assert got.status == .Some("succeeded")
+        expect_sent(0, .Post, "/api/v2/marketplace/payout-operations/a%2Fb%201/reconcile", "")
+    }
+}
+
+test "retry_marketplace_payout_operation sends no body" {
+    provide { http.Client.Stub(answers(r#"{"attempts":2}"#)) } {
+        let got = api().retry_marketplace_payout_operation("a/b 1")?
+        assert got.attempts == .Some(2)
+        expect_sent(0, .Post, "/api/v2/marketplace/payout-operations/a%2Fb%201/retry", "")
+    }
+}
+
+test "get_marketplace_approval_settings" {
+    provide { http.Client.Stub(answers(r#"{"default_mode":"manual"}"#)) } {
+        let got = api().get_marketplace_approval_settings()?
+        assert got.default_mode == "manual"
+        expect_sent(0, .Get, "/api/v2/marketplace/approval-settings", "")
+    }
+}
+
+test "update_marketplace_approval_settings" {
+    provide { http.Client.Stub(answers(r#"{"default_mode":"manual"}"#)) } {
+        let got = api().update_marketplace_approval_settings(MarketplaceApprovalSettings { default_mode: "manual" })?
+        assert got.default_mode == "manual"
+        expect_sent(0, .Patch, "/api/v2/marketplace/approval-settings", r#"{"default_mode":"manual"}"#)
+    }
+}
+
+test "list_marketplace_approval_policies" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"name":"Rule"}]}"#)) } {
+        let got = api().list_marketplace_approval_policies()?
+        assert (got.rows ?? [])[0].name == .Some("Rule")
+        expect_sent(0, .Get, "/api/v2/marketplace/approval-policies", "")
+    }
+}
+
+test "get_marketplace_approval_policy" {
+    provide { http.Client.Stub(answers(r#"{"name":"Rule"}"#)) } {
+        let got = api().get_marketplace_approval_policy("a/b 1")?
+        assert got.name == .Some("Rule")
+        expect_sent(0, .Get, "/api/v2/marketplace/approval-policies/a%2Fb%201", "")
+    }
+}
+
+test "create_marketplace_approval_policy sends a UUID as it is, in lowercase" {
+    provide { http.Client.Stub(answers("")) } {
+        api().create_marketplace_approval_policy(MarketplaceApprovalPolicyInput {
+            name: "Rule"
+            priority: 1
+            enabled: .Some(true)
+            currency_id: "9F4050E8-1111-4F25-B4EF-AAAAAAAAAAAA"
+            submerchant_ids: ["s-1"]
+            labels_any: ["vip"]
+            mode: "auto"
+            min_amount: .Some("10.00")
+        })?
+        expect_sent(0, .Post, "/api/v2/marketplace/approval-policies", r#"{"name":"Rule","priority":1,"enabled":true,"provider":"","min_amount":"10.00","max_amount":null,"currency_id":"9f4050e8-1111-4f25-b4ef-aaaaaaaaaaaa","submerchant_ids":["s-1"],"labels_any":["vip"],"mode":"auto"}"#)
+    }
+}
+
+test "update_marketplace_approval_policy leaves an empty currency empty" {
+    provide { http.Client.Stub(answers("")) } {
+        api().update_marketplace_approval_policy("a/b 1", MarketplaceApprovalPolicyInput {
+            name: "Rule"
+            mode: "manual"
+        })?
+        expect_sent(0, .Patch, "/api/v2/marketplace/approval-policies/a%2Fb%201", r#"{"name":"Rule","priority":0,"enabled":null,"provider":"","min_amount":null,"max_amount":null,"currency_id":"","submerchant_ids":[],"labels_any":[],"mode":"manual"}"#)
+    }
+}
+
+test "delete_marketplace_approval_policy" {
+    provide { http.Client.Stub(answers("")) } {
+        api().delete_marketplace_approval_policy("a/b 1")?
+        expect_sent(0, .Delete, "/api/v2/marketplace/approval-policies/a%2Fb%201", "")
+    }
+}
+
+test "list_marketplace_release_policies" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"name":"Hold"}]}"#)) } {
+        let got = api().list_marketplace_release_policies()?
+        assert (got.rows ?? [])[0].name == .Some("Hold")
+        expect_sent(0, .Get, "/api/v2/marketplace/release-policies", "")
+    }
+}
+
+test "get_marketplace_release_policy" {
+    provide { http.Client.Stub(answers(r#"{"name":"Hold"}"#)) } {
+        let got = api().get_marketplace_release_policy("a/b 1")?
+        assert got.name == .Some("Hold")
+        expect_sent(0, .Get, "/api/v2/marketplace/release-policies/a%2Fb%201", "")
+    }
+}
+
+test "create_marketplace_release_policy" {
+    provide { http.Client.Stub(answers(r#"{"id":"rp-1"}"#)) } {
+        let got = api().create_marketplace_release_policy(MarketplaceReleasePolicyInput {
+            name: "Hold"
+            enabled: true
+            minimum_delay_seconds: 86400
+        })?
+        assert got.id == .Some("rp-1")
+        expect_sent(0, .Post, "/api/v2/marketplace/release-policies", r#"{"name":"Hold","enabled":true,"default":false,"minimum_delay_seconds":86400,"explicit_not_before":"","required_external_event":""}"#)
+    }
+}
+
+test "update_marketplace_release_policy" {
+    provide { http.Client.Stub(answers(r#"{"id":"rp-1"}"#)) } {
+        let got = api().update_marketplace_release_policy("a/b 1", MarketplaceReleasePolicyInput { name: "Hold" })?
+        assert got.id == .Some("rp-1")
+        expect_sent(0, .Patch, "/api/v2/marketplace/release-policies/a%2Fb%201", r#"{"name":"Hold","enabled":false,"default":false,"minimum_delay_seconds":0,"explicit_not_before":"","required_external_event":""}"#)
+    }
+}
+
+test "delete_marketplace_release_policy" {
+    provide { http.Client.Stub(answers("")) } {
+        api().delete_marketplace_release_policy("a/b 1")?
+        expect_sent(0, .Delete, "/api/v2/marketplace/release-policies/a%2Fb%201", "")
+    }
+}
+
+test "an approval policy resolves a currency unit first" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("$API/organization/currencies", 200, r#"{"currencies":[{"id":"id-try","currency_unit":"TRY"}]}"#)
+        http.ClientStubCtrl.on_post("/api/v2/marketplace/approval-policies", 200, "")
+        api().create_marketplace_approval_policy(MarketplaceApprovalPolicyInput { name: "Rule", currency_id: "try" })?
+        let sent = http.ClientStubCtrl.requests()
+        assert sent.len() == 2
+        let .Json { data } = sent[1].body.clone() else { assert false; return }
+        assert data.contains(r#""currency_id":"id-try""#)
+    }
+}
