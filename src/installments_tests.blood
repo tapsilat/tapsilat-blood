@@ -1,0 +1,34 @@
+namespace tapsilat
+
+test "get_card_installments sends a whole amount without decimals" {
+    provide { http.Client.Stub(answers(r#"{"is_installment_available":true,"installments":[]}"#)) } {
+        let got = api().get_card_installments(CardInstallmentsRequest {
+            bin: "41111111"
+            amount: 100.0
+            currency: "TRY"
+            is_three_d: true
+        })?
+        assert got.is_installment_available == .Some(true)
+        expect_sent(0, .Get, "$API/card/installments?bin=41111111&amount=100&currency=TRY&is_three_d=true", "")
+    }
+}
+
+test "get_installment_table" {
+    provide { http.Client.Stub(answers(r#"{"groups":[]}"#)) } {
+        let got = api().get_installment_table(InstallmentTableRequest { amount: 149.99, currency: "TRY" })?
+        assert got.groups.is_some()
+        expect_sent(0, .Get, "$API/card/installment-table?amount=149.99&currency=TRY", "")
+    }
+}
+
+test "amounts in a query match their JSON number" {
+    let cases: Vec<(f64, str)> = [
+        (100.0, "100"), (149.99, "149.99"), (0.5, "0.5"), (1234567.89, "1234567.89"), (100000000.0, "100000000"),
+        (0.01, "0.01"),
+    ]
+    for (amount, want) in cases {
+        let query: str = ""
+        push_amount(mut query, amount, "TRY", false)
+        assert query == "amount=$want&currency=TRY"
+    }
+}

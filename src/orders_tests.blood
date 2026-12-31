@@ -1,0 +1,222 @@
+namespace tapsilat
+
+test "create_order cleans the phone number and sends only what is set" {
+    provide { http.Client.Stub(answers(r#"{"order_id":"o-1"}"#)) } {
+        let got = api().create_order(Order {
+            locale: "tr"
+            amount: 149.99
+            currency: "TRY"
+            buyer: .Some(OrderBuyer {
+                name: "Ada"
+                surname: "Yılmaz"
+                email: "ada@example.com"
+                gsm_number: "+90 555 123-45(67)"
+            })
+            basket_items: [OrderBasketItem { id: "item-1", price: 149.99, name: "Book", item_type: "PHYSICAL" }]
+        })?
+        assert got.order_id == .Some("o-1")
+        expect_sent(0, .Post, "$API/order/create", r#"{"locale":"tr","amount":149.99,"currency":"TRY","buyer":{"name":"Ada","surname":"Yılmaz","email":"ada@example.com","gsm_number":"+905551234567"},"basket_items":[{"id":"item-1","price":149.99,"name":"Book","item_type":"PHYSICAL"}]}"#)
+    }
+}
+
+test "get_order" {
+    provide { http.Client.Stub(answers(r#"{"reference_id":"r-1","amount":"149.99","status":3,"buyer":{"name":null}}"#)) } {
+        let got = api().get_order("a/b 1")?
+        assert got.reference_id == .Some("r-1")
+        assert got.amount == .Some("149.99")
+        assert got.status == .Some(3)
+        expect_sent(0, .Get, "$API/order/a%2Fb%201", "")
+    }
+}
+
+test "get_order_by_conversation_id" {
+    provide { http.Client.Stub(answers(r#"{"reference_id":"r-1"}"#)) } {
+        let got = api().get_order_by_conversation_id("a/b 1")?
+        assert got.reference_id == .Some("r-1")
+        expect_sent(0, .Get, "$API/order/conversation/a%2Fb%201", "")
+    }
+}
+
+test "get_orders" {
+    provide { http.Client.Stub(answers(r#"{"page":1,"total":1,"rows":[{"id":"o-1"}]}"#)) } {
+        let got = api().get_orders(1, 20, "buyer 1")?
+        assert got.total == .Some(1)
+        assert (got.rows ?? .Null).encode() == r#"[{"id":"o-1"}]"#
+        expect_sent(0, .Get, "$API/order/list?page=1&per_page=20&buyer_id=buyer+1", "")
+    }
+}
+
+test "get_order_list" {
+    provide { http.Client.Stub(answers(r#"{"rows":[]}"#)) } {
+        let got = api().get_order_list(1, 20, "2026-01-01", "2026-01-31", "org-1", "rel-1")?
+        assert got.rows.is_some()
+        expect_sent(0, .Get, "$API/order/list?page=1&per_page=20&start_date=2026-01-01&end_date=2026-01-31&organization_id=org-1&related_reference_id=rel-1", "")
+    }
+}
+
+test "get_order_list_with_filter" {
+    provide { http.Client.Stub(answers(r#"{"total_pages":4}"#)) } {
+        let got = api().get_order_list_with_filter(OrderListFilter {
+            page: 2
+            per_page: 50
+            start_date: "2026-01-01"
+            end_date: "2026-01-31"
+            organization_id: "org-1"
+            conversation_id: "conv 1"
+            related_reference_id: "rel-1"
+            buyer_id: "buyer-1"
+            status: OrderStatus.from_code(3)
+        })?
+        assert got.total_pages == .Some(4)
+        expect_sent(0, .Get, "$API/order/list?page=2&per_page=50&start_date=2026-01-01&end_date=2026-01-31&organization_id=org-1&conversation_id=conv+1&related_reference_id=rel-1&buyer_id=buyer-1&status=3", "")
+    }
+}
+
+test "get_order_submerchants" {
+    provide { http.Client.Stub(answers(r#"{"row":[{"id":"s-1"}]}"#)) } {
+        let got = api().get_order_submerchants(1, 20)?
+        assert (got.row ?? [])[0].id == .Some("s-1")
+        expect_sent(0, .Get, "$API/order/submerchants?page=1&per_page=20", "")
+    }
+}
+
+test "get_checkout_url" {
+    provide { http.Client.Stub(answers(r#"{"checkout_url":"https://checkout.example.com/1"}"#)) } {
+        let got = api().get_checkout_url("a/b 1")?
+        assert got == .Some("https://checkout.example.com/1")
+        expect_sent(0, .Get, "$API/order/a%2Fb%201", "")
+    }
+}
+
+test "get_order_status" {
+    provide { http.Client.Stub(answers(r#"{"status":"Waiting for payment","fraud_review":"pending"}"#)) } {
+        let got = api().get_order_status("a/b 1")?
+        assert got.status == .Some("Waiting for payment")
+        assert got.fraud_review == .Some(FRAUD_REVIEW_PENDING)
+        expect_sent(0, .Get, "$API/order/a%2Fb%201/status", "")
+    }
+}
+
+test "get_order_payment_details" {
+    provide { http.Client.Stub(answers(r#"{"id":"p-1"}"#)) } {
+        let got = api().get_order_payment_details("a/b 1")?
+        assert got.encode() == r#"{"id":"p-1"}"#
+        expect_sent(0, .Get, "$API/order/a%2Fb%201/payment-details", "")
+    }
+}
+
+test "get_order_payment_details_by_conversation_id" {
+    provide { http.Client.Stub(answers(r#"{"id":"p-1"}"#)) } {
+        let got = api().get_order_payment_details_by_conversation_id("conv-1")?
+        assert got.encode() == r#"{"id":"p-1"}"#
+        expect_sent(0, .Post, "$API/order/payment-details", r#"{"conversation_id":"conv-1"}"#)
+    }
+}
+
+test "get_order_transactions" {
+    provide { http.Client.Stub(answers(r#"[{"id":"t-1"},{"id":"t-2"}]"#)) } {
+        let got = api().get_order_transactions("a/b 1")?
+        assert got.len() == 2
+        expect_sent(0, .Get, "$API/order/a%2Fb%201/transactions", "")
+    }
+}
+
+test "order_terminate" {
+    provide { http.Client.Stub(answers(r#"{"ok":true}"#)) } {
+        let got = api().order_terminate("ref-1")?
+        assert got.encode() == r#"{"ok":true}"#
+        expect_sent(0, .Post, "$API/order/terminate", r#"{"reference_id":"ref-1"}"#)
+    }
+}
+
+test "order_manual_callback" {
+    provide { http.Client.Stub(answers(r#"{"ok":true}"#)) } {
+        let got = api().order_manual_callback("ref-1", "conv-1")?
+        assert got.encode() == r#"{"ok":true}"#
+        expect_sent(0, .Post, "$API/order/callback", r#"{"reference_id":"ref-1","conversation_id":"conv-1"}"#)
+    }
+}
+
+test "order_related_update" {
+    provide { http.Client.Stub(answers(r#"{"ok":true}"#)) } {
+        let got = api().order_related_update("ref-1", "ref-2")?
+        assert got.encode() == r#"{"ok":true}"#
+        expect_sent(0, .Patch, "$API/order/releated", r#"{"reference_id":"ref-1","related_reference_id":"ref-2"}"#)
+    }
+}
+
+test "create_order adds the checkout URL when the order has a reference" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("$API/order/create", 200, r#"{"order_id":"o-1","reference_id":"r-1"}"#)
+        http.ClientStubCtrl.on_get("$API/order/r-1", 200, r#"{"checkout_url":"https://checkout.example.com/1"}"#)
+        let got = api().create_order(Order { locale: "tr", amount: 5.0, currency: "TRY" })?
+        assert got.checkout_url == .Some("https://checkout.example.com/1")
+        expect_sent(0, .Post, "$API/order/create", r#"{"locale":"tr","amount":5.0,"currency":"TRY"}"#)
+        expect_sent(1, .Get, "$API/order/r-1", "")
+    }
+}
+
+test "create_order still returns the order when reading the URL fails" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("$API/order/create", 200, r#"{"order_id":"o-1","reference_id":"r-1"}"#)
+        http.ClientStubCtrl.on_get("$API/order/r-1", 500, "")
+        let got = api().create_order(Order { locale: "tr", amount: 5.0, currency: "TRY" })?
+        assert got.order_id == .Some("o-1")
+        assert got.checkout_url.is_none()
+    }
+}
+
+test "create_order refuses a bad phone number before sending" {
+    provide { http.Client.Stub(answers("{}")) } {
+        let order = Order {
+            locale: "tr"
+            amount: 5.0
+            currency: "TRY"
+            buyer: .Some(OrderBuyer { gsm_number: "call me" })
+        }
+        assert (try api().create_order(order)) is .Err(Error.Validation { .. })
+        assert http.ClientStubCtrl.requests().is_empty()
+    }
+}
+
+test "get_order_transactions reads no transactions as an empty list" {
+    for body in ["", "null", "[]"] {
+        provide { http.Client.Stub(answers(body)) } {
+            assert api().get_order_transactions("r-1")?.is_empty()
+        }
+    }
+}
+
+test "order_manual_callback leaves out an empty conversation ID" {
+    provide { http.Client.Stub(answers("{}")) } {
+        let _ = api().order_manual_callback("ref-1")?
+        expect_sent(0, .Post, "$API/order/callback", r#"{"reference_id":"ref-1"}"#)
+    }
+}
+
+test "get_order_id finds the row with the same reference" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("$API/order/r-1", 200, r#"{"conversation_id":"conv 1"}"#)
+        http.ClientStubCtrl.on_get(
+            "$API/order/list", 200,
+            r#"{"rows":[{"id":"o-0","reference_id":"r-0"},{"id":"o-1","reference_id":"r-1"}]}"#,
+        )
+        assert api().get_order_id("r-1")? == "o-1"
+        expect_sent(0, .Get, "$API/order/r-1", "")
+        expect_sent(1, .Get, "$API/order/list?page=1&per_page=50&conversation_id=conv+1", "")
+    }
+}
+
+test "get_order_id without a match" {
+    let lists: Vec<str> = ["{}", r#"{"rows":[]}"#, r#"{"rows":[{"id":"","reference_id":"r-1"},{"id":7}]}"#]
+    for list in lists {
+        provide { http.Client.Stub(.empty()) } {
+            http.ClientStubCtrl.on_get("$API/order/r-1", 200, r#"{"conversation_id":"c"}"#)
+            http.ClientStubCtrl.on_get("$API/order/list", 200, list)
+            assert (try api().get_order_id("r-1")) is .Err(Error.OrderIdNotFound)
+        }
+    }
+    provide { http.Client.Stub(answers("{}")) } {
+        assert (try api().get_order_id("r-1")) is .Err(Error.OrderIdNotFound)
+    }
+}

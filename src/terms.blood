@@ -1,0 +1,78 @@
+namespace tapsilat
+
+/// Adds a payment term to an existing order. Both dates are YYYY-MM-DD.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderTermCreateRequest {
+    /// The order's ID (`OrderResponse.order_id`), not its reference ID.
+    pub order_id: str
+    @std.Json(omit_empty) pub term_sequence: Option<i64> = .None
+    pub required: bool = false
+    pub amount: f64
+    pub due_date: str
+    @std.Json(omit_empty) pub paid_date: str = ""
+    @std.Json(omit_empty) pub term_reference_id: str = ""
+    @std.Json(omit_empty) pub status: str = ""
+    @std.Json(omit_empty) pub data: str = ""
+}
+
+/// Replaces a payment term. The server stores every field as sent, so set all of them, not only the
+/// ones that change. Both dates are YYYY-MM-DD.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderTermUpdateRequest {
+    pub term_reference_id: str
+    @std.Json(omit_empty) pub term_sequence: Option<i64> = .None
+    @std.Json(omit_empty) pub required: Option<bool> = .None
+    @std.Json(omit_empty) pub amount: Option<f64> = .None
+    @std.Json(omit_empty) pub due_date: str = ""
+    @std.Json(omit_empty) pub paid_date: str = ""
+    @std.Json(omit_empty) pub status: str = ""
+}
+
+/// Refunds a payment made against a payment term.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderTermRefundRequest {
+    /// The order's reference ID.
+    pub reference_id: str
+    /// The payment term's ID (`OrderPaymentTermDetail.id`).
+    pub term_id: str
+    @std.Json(omit_empty) pub term_payment_id: str = ""
+    pub amount: f64
+}
+
+/// Reads a payment term by its reference ID.
+pub fn Client.get_order_term(c: Client, term_reference_id: str) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    let query: str = ""
+    push_param(mut query, "term_reference_id", term_reference_id)
+    get(c, "/order/term?$query")?
+}
+
+/// Adds a payment term to an existing order.
+pub fn Client.create_order_term(c: Client, term: OrderTermCreateRequest) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/order/term", term)?
+}
+
+/// Replaces a payment term.
+pub fn Client.update_order_term(c: Client, term: OrderTermUpdateRequest) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    call(c, .Patch, "/order/term", term)?
+}
+
+/// Removes a payment term. `order_id` is the order's ID, not its reference ID.
+pub fn Client.delete_order_term(c: Client, order_id: str, term_reference_id: str) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    let body = string_object("order_id", order_id, "term_reference_id", term_reference_id)
+    call_raw(c, .Delete, "/order/term", .Some(body))?
+}
+
+/// Refunds a payment made against a payment term.
+pub fn Client.refund_order_term(c: Client, term: OrderTermRefundRequest) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/order/term/refund", term)?
+}

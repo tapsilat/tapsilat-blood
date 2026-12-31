@@ -1,0 +1,48 @@
+namespace tapsilat
+
+test "create_subscription" {
+    provide { http.Client.Stub(answers(r#"{"reference_id":"sub-1","code":0}"#)) } {
+        let got = api().create_subscription(SubscriptionCreateRequest {
+            amount: 99.9
+            currency: "TRY"
+            interval: "month"
+            interval_count: .Some(1)
+            title: "Pro"
+            user: SubscriptionUser { email: "ada@example.com" }
+        })?
+        assert got.reference_id == .Some("sub-1")
+        expect_sent(0, .Post, "$API/subscription/create", r#"{"amount":99.9,"billing":{},"currency":"TRY","interval":"month","interval_count":1,"title":"Pro","user":{"email":"ada@example.com"}}"#)
+    }
+}
+
+test "get_subscription" {
+    provide { http.Client.Stub(answers(r#"{"is_active":true,"payment_status":"success","orders":[{"currency":"TRY"}]}"#)) } {
+        let got = api().get_subscription(SubscriptionGetRequest { reference_id: "sub-1" })?
+        assert got.payment_status == .Some(SUBSCRIPTION_STATUS_SUCCESS)
+        assert (got.orders ?? [])[0].currency == .Some("TRY")
+        expect_sent(0, .Post, "$API/subscription", r#"{"reference_id":"sub-1"}"#)
+    }
+}
+
+test "list_subscriptions" {
+    provide { http.Client.Stub(answers(r#"{"rows":[]}"#)) } {
+        let got = api().list_subscriptions(1, 20)?
+        assert got.rows.is_some()
+        expect_sent(0, .Get, "$API/subscription/list?page=1&per_page=20", "")
+    }
+}
+
+test "cancel_subscription ignores the answer" {
+    provide { http.Client.Stub(answers("")) } {
+        api().cancel_subscription(SubscriptionCancelRequest { external_reference_id: "ext-1" })?
+        expect_sent(0, .Post, "$API/subscription/cancel", r#"{"external_reference_id":"ext-1"}"#)
+    }
+}
+
+test "redirect_subscription" {
+    provide { http.Client.Stub(answers(r#"{"url":"https://example.com/s"}"#)) } {
+        let got = api().redirect_subscription(SubscriptionRedirectRequest { subscription_id: "sub-1" })?
+        assert got.url == .Some("https://example.com/s")
+        expect_sent(0, .Post, "$API/subscription/redirect", r#"{"subscription_id":"sub-1"}"#)
+    }
+}

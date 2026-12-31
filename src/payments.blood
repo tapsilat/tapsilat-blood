@@ -1,0 +1,164 @@
+namespace tapsilat
+
+// How a basket item was paid, for `OrderOipRequest.type`.
+pub const ORDER_ITEM_PAYMENT_TYPE_VPOS: u64 = 1
+pub const ORDER_ITEM_PAYMENT_TYPE_MONEY_TRANSFER: u64 = 2
+pub const ORDER_ITEM_PAYMENT_TYPE_WALLET: u64 = 3
+pub const ORDER_ITEM_PAYMENT_TYPE_LOAN: u64 = 4
+pub const ORDER_ITEM_PAYMENT_TYPE_PIN: u64 = 5
+pub const ORDER_ITEM_PAYMENT_TYPE_REMITTANCE: u64 = 6
+pub const ORDER_ITEM_PAYMENT_TYPE_METROPOL: u64 = 7
+pub const ORDER_ITEM_PAYMENT_TYPE_TGN: u64 = 8
+pub const ORDER_ITEM_PAYMENT_TYPE_VIBAN: u64 = 9
+pub const ORDER_ITEM_PAYMENT_TYPE_PERSONAL_LOAN: u64 = 10
+pub const ORDER_ITEM_PAYMENT_TYPE_STRIPE: u64 = 11
+pub const ORDER_ITEM_PAYMENT_TYPE_STRIPE_VBAN: u64 = 12
+
+/// Which order's payments to list. Give at least one of the IDs.
+@derive(std.Json, std.Eq, std.Show)
+pub struct GetOrderPaymentsRequest {
+    @std.Json(omit_empty) pub order_id: str = ""
+    @std.Json(omit_empty) pub order_reference_id: str = ""
+    @std.Json(omit_empty) pub conversation_id: str = ""
+}
+
+/// The payments made against an order, with their totals.
+@derive(std.Json, std.Eq, std.Show)
+pub struct GetOrderPaymentsResponse {
+    pub payments: Option<Vec<OrderPayment>> = .None
+    pub total_amount: Option<f64> = .None
+    pub total_customer_paid_commission_amount: Option<f64> = .None
+    pub total_merchant_paid_commission_amount: Option<f64> = .None
+    pub total_merchant_net_amount: Option<f64> = .None
+    pub order_amount: Option<f64> = .None
+}
+
+/// One payment made against an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderPayment {
+    pub id: Option<str> = .None
+    pub date: Option<str> = .None
+    pub payment_mode: Option<str> = .None
+    pub amount: Option<f64> = .None
+    pub card_id: Option<str> = .None
+    pub masked_card: Option<str> = .None
+    pub card_holder_name: Option<str> = .None
+    pub card_type: Option<str> = .None
+    pub card_brand: Option<str> = .None
+    pub card_bank: Option<str> = .None
+    pub card_network: Option<str> = .None
+    pub paid: Option<bool> = .None
+    pub r#type: Option<str> = .None
+    pub acquirer_response: Option<str> = .None
+    pub vpos_commission_amount: Option<f64> = .None
+    pub vpos_commission_rate: Option<f64> = .None
+    pub vpos_commission_fee_type: Option<str> = .None
+    pub organization_commission_amount: Option<f64> = .None
+    pub organization_commission_rate: Option<f64> = .None
+    pub organization_commission_fee_type: Option<str> = .None
+    pub total_amount: Option<f64> = .None
+    pub acquirer_commission_amount: Option<f64> = .None
+    pub acquirer_commission_rate: Option<f64> = .None
+    pub acquirer_commission_fee_type: Option<str> = .None
+    pub acquirer_name: Option<str> = .None
+    pub customer_paid_commission_amount: Option<f64> = .None
+    pub merchant_paid_commission_amount: Option<f64> = .None
+    pub merchant_net_amount: Option<f64> = .None
+}
+
+/// Charges an order, for example with its saved card.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderChargeRequest {
+    pub order_reference_id: str
+    @std.Json(omit_empty) pub retry: Option<bool> = .None
+}
+
+/// The result of a charge. The request can succeed while the charge fails: check `is_success`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderChargeResponse {
+    @std.Json(rename: "isSuccess") pub is_success: Option<bool> = .None
+    pub message: Option<str> = .None
+    @std.Json(rename: "statusCode") pub status_code: Option<str> = .None
+    @std.Json(rename: "errorCode") pub error_code: Option<str> = .None
+}
+
+/// Cancels an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CancelOrder {
+    pub reference_id: str
+}
+
+/// Refunds `amount` of an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct RefundOrder {
+    pub reference_id: str
+    pub amount: f64
+    /// Limits the refund to one basket item.
+    @std.Json(omit_empty) pub order_item_id: str = ""
+    /// Limits the refund to one item payment.
+    @std.Json(omit_empty) pub order_item_payment_id: str = ""
+}
+
+/// The result of a refund or a cancellation.
+@derive(std.Json, std.Eq, std.Show)
+pub struct RefundCancelOrderResponse {
+    pub status: Option<str> = .None
+    pub message: Option<str> = .None
+    pub is_success: Option<bool> = .None
+    pub error: Option<str> = .None
+}
+
+/// Records a payment for one basket item.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderOipRequest {
+    /// The order's ID, not its reference ID; `Client.get_order_id` looks it up.
+    pub order_id: str
+    pub basket_item_id: str
+    pub amount: f64
+    /// One of the `ORDER_ITEM_PAYMENT_TYPE_*` constants.
+    pub r#type: u64
+    @std.Json(omit_empty) pub wallet_id: str = ""
+    @std.Json(omit_empty) pub paid_date: str = ""
+}
+
+/// Lists the payments made against an order.
+pub fn Client.get_order_payments(c: Client, payload: GetOrderPaymentsRequest) -> GetOrderPaymentsResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/order/payments", payload)?
+}
+
+/// Charges an order. The request can succeed while the charge fails: check `is_success`.
+pub fn Client.charge_order(c: Client, payload: OrderChargeRequest) -> OrderChargeResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/order/charge", payload)?
+}
+
+/// Cancels an order.
+pub fn Client.cancel_order(c: Client, payload: CancelOrder) -> RefundCancelOrderResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/order/cancel", payload)?
+}
+
+/// Refunds part of an order, or one of its items.
+pub fn Client.refund_order(c: Client, payload: RefundOrder) -> RefundCancelOrderResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/order/refund", payload)?
+}
+
+/// Refunds the full paid amount of an order.
+pub fn Client.refund_all_order(c: Client, reference_id: str) -> RefundCancelOrderResponse
+    needs { http.Client } fails { Error }
+{
+    call_raw(c, .Post, "/order/refund-all", .Some(string_object("reference_id", reference_id)))?
+}
+
+/// Records a payment for one basket item.
+pub fn Client.add_order_oip(c: Client, payload: OrderOipRequest) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/order/oip", payload)?
+}

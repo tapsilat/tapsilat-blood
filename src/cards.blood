@@ -1,0 +1,83 @@
+namespace tapsilat
+
+/// A card to tokenize. It can't be printed, so that a log line never carries the card number.
+@derive(std.Json, std.Eq)
+pub struct CardTokenizeRequest {
+    pub card_number: str
+    pub holder_name: str
+    pub expiry_month: str
+    pub expiry_year: str
+    pub cvv: str
+    @std.Json(omit_empty) pub name: str = ""
+    @std.Json(omit_empty) pub default: Option<bool> = .None
+    @std.Json(omit_empty) pub mode: Option<i64> = .None
+    @std.Json(omit_empty) pub user_id: str = ""
+    @std.Json(omit_empty) pub user_email: str = ""
+    @std.Json(omit_empty) pub redirect_success_url: str = ""
+    @std.Json(omit_empty) pub redirect_failure_url: str = ""
+}
+
+/// The result of tokenizing a card. With 3D Secure, send the buyer to `threedform_url` or show
+/// `threedform_html`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CardTokenizeResponse {
+    pub threedform_url: Option<str> = .None
+    pub threedform_html: Option<str> = .None
+    pub is_success: Option<bool> = .None
+    pub message: Option<str> = .None
+    pub status_code: Option<str> = .None
+    pub error_code: Option<str> = .None
+    pub order_reference_id: Option<str> = .None
+    pub card_id: Option<str> = .None
+}
+
+/// One page of saved cards.
+@derive(std.Json, std.Eq, std.Show)
+pub struct ListSavedCardsResponse {
+    pub page: Option<i64> = .None
+    pub per_page: Option<i64> = .None
+    pub total: Option<i64> = .None
+    pub total_pages: Option<i64> = .None
+    pub rows: Option<Vec<SavedCard>> = .None
+}
+
+/// A tokenized card stored on the account.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SavedCard {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub holder_name: Option<str> = .None
+    pub masked_number: Option<str> = .None
+    pub last_four: Option<str> = .None
+    pub brand: Option<str> = .None
+    pub bin: Option<str> = .None
+    pub is_default: Option<bool> = .None
+}
+
+/// The result of deleting a saved card.
+@derive(std.Json, std.Eq, std.Show)
+pub struct DeleteSavedCardResponse {
+    pub success: Option<bool> = .None
+    pub message: Option<str> = .None
+}
+
+/// Tokenizes a card. The answer carries a 3D Secure form when the card needs one.
+pub fn Client.tokenize_card(c: Client, payload: CardTokenizeRequest) -> CardTokenizeResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/tokenization/card/tokenize", payload)?
+}
+
+/// Lists saved cards.
+pub fn Client.list_saved_cards(c: Client, page: i64, per_page: i64) -> ListSavedCardsResponse
+    needs { http.Client } fails { Error }
+{
+    get(c, "/tokenization/card/list?${page_query(page, per_page)}")?
+}
+
+/// Deletes a saved card.
+pub fn Client.delete_saved_card(c: Client, id: str) -> DeleteSavedCardResponse
+    needs { http.Client } fails { Error }
+{
+    delete(c, "/tokenization/card/${segment(id)}")?
+}

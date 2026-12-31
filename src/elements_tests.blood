@@ -1,0 +1,41 @@
+namespace tapsilat
+
+test "create_elements_session" {
+    provide { http.Client.Stub(answers(r#"{"id":"es-1","status":"requires_payment_method","client_secret":"cs_1","elements_base_url":"https://elements.example.com"}"#)) } {
+        let got = api().create_elements_session(ElementsSessionCreateRequest {
+            purpose: ELEMENTS_PURPOSE_PAY
+            order_reference_id: "ref-1"
+            save_card: .Some(true)
+        })?
+        assert got.session.id == .Some("es-1")
+        assert got.session.status == .Some(ELEMENTS_STATUS_REQUIRES_PAYMENT_METHOD)
+        assert got.client_secret == .Some("cs_1")
+        assert got.elements_base_url == .Some("https://elements.example.com")
+        expect_sent(0, .Post, "$API/elements/sessions", r#"{"purpose":"pay","order_reference_id":"ref-1","save_card":true}"#)
+    }
+}
+
+test "get_elements_session" {
+    provide { http.Client.Stub(answers(r#"{"status":"succeeded","card":{"last_four":"1111"}}"#)) } {
+        let got = api().get_elements_session("a/b 1")?
+        assert got.status == .Some(ELEMENTS_STATUS_SUCCEEDED)
+        expect_sent(0, .Get, "$API/elements/sessions/a%2Fb%201", "")
+    }
+}
+
+test "cancel_elements_session sends no body" {
+    provide { http.Client.Stub(answers(r#"{"status":"canceled"}"#)) } {
+        let got = api().cancel_elements_session("a/b 1")?
+        assert got.status == .Some(ELEMENTS_STATUS_CANCELED)
+        expect_sent(0, .Post, "$API/elements/sessions/a%2Fb%201/cancel", "")
+    }
+}
+
+test "an Elements session never prints its client secret" {
+    let session = ElementsSessionWithSecret {
+        session: ElementsSession { id: .Some("es-1") }
+        client_secret: .Some("cs_secret")
+    }
+    assert !"$session".contains("cs_secret")
+    assert "$session".contains("es-1")
+}

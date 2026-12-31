@@ -1,0 +1,168 @@
+namespace tapsilat
+
+// Values of a subscription's payment status.
+pub const SUBSCRIPTION_STATUS_SUCCESS: str = "success"
+pub const SUBSCRIPTION_STATUS_FAILURE: str = "failure"
+pub const SUBSCRIPTION_STATUS_PENDING: str = "pending"
+
+/// A subscription to create. Use `interval` and `interval_count` for its cadence.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionCreateRequest {
+    pub amount: f64
+    pub billing: SubscriptionBilling = SubscriptionBilling {}
+    @std.Json(omit_empty) pub card_id: str = ""
+    pub currency: str
+    @std.Json(omit_empty) pub cycle: Option<i64> = .None
+    @std.Json(omit_empty) pub external_reference_id: str = ""
+    @std.Json(omit_empty) pub failure_url: str = ""
+    @std.Json(omit_empty) pub interval: str = ""
+    @std.Json(omit_empty) pub interval_count: Option<i64> = .None
+    /// The legacy cadence as a number of days. Use `interval` and `interval_count` instead.
+    @std.Json(omit_empty) pub period: Option<i64> = .None
+    @std.Json(omit_empty) pub success_url: str = ""
+    @std.Json(omit_empty) pub title: str = ""
+    pub user: SubscriptionUser = SubscriptionUser {}
+}
+
+/// The billing address of a subscription.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionBilling {
+    @std.Json(omit_empty) pub address: str = ""
+    @std.Json(omit_empty) pub city: str = ""
+    @std.Json(omit_empty) pub contact_name: str = ""
+    @std.Json(omit_empty) pub country: str = ""
+    @std.Json(omit_empty) pub vat_number: str = ""
+    @std.Json(omit_empty) pub zip_code: str = ""
+}
+
+/// The subscriber.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionUser {
+    @std.Json(omit_empty) pub address: str = ""
+    @std.Json(omit_empty) pub city: str = ""
+    @std.Json(omit_empty) pub country: str = ""
+    @std.Json(omit_empty) pub email: str = ""
+    @std.Json(omit_empty) pub first_name: str = ""
+    @std.Json(omit_empty) pub id: str = ""
+    @std.Json(omit_empty) pub identity_number: str = ""
+    @std.Json(omit_empty) pub last_name: str = ""
+    @std.Json(omit_empty) pub phone: str = ""
+    @std.Json(omit_empty) pub zip_code: str = ""
+}
+
+/// A created subscription.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionCreateResponse {
+    pub code: Option<i64> = .None
+    pub message: Option<str> = .None
+    pub order_reference_id: Option<str> = .None
+    pub reference_id: Option<str> = .None
+}
+
+/// Which subscription to read, by either ID.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionGetRequest {
+    @std.Json(omit_empty) pub external_reference_id: str = ""
+    @std.Json(omit_empty) pub reference_id: str = ""
+}
+
+/// A subscription with its orders.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionDetail {
+    pub amount: Option<str> = .None
+    pub cycle: Option<i64> = .None
+    pub cycles_completed: Option<i64> = .None
+    pub currency: Option<str> = .None
+    pub due_date: Option<str> = .None
+    pub external_reference_id: Option<str> = .None
+    pub interval: Option<str> = .None
+    pub interval_count: Option<i64> = .None
+    pub is_active: Option<bool> = .None
+    pub orders: Option<Vec<SubscriptionOrder>> = .None
+    pub payment_date: Option<i64> = .None
+    pub payment_status: Option<str> = .None
+    pub period: Option<i64> = .None
+    pub title: Option<str> = .None
+}
+
+/// One order of a subscription.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionOrder {
+    pub amount: Option<str> = .None
+    pub currency: Option<str> = .None
+    pub payment_date: Option<str> = .None
+    pub payment_url: Option<str> = .None
+    pub reference_id: Option<str> = .None
+    pub status: Option<str> = .None
+}
+
+/// A row of `Client.list_subscriptions`, whose page carries its rows as JSON.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionListItem {
+    pub amount: Option<str> = .None
+    pub cycle: Option<i64> = .None
+    pub cycles_completed: Option<i64> = .None
+    pub currency: Option<str> = .None
+    pub external_reference_id: Option<str> = .None
+    pub interval: Option<str> = .None
+    pub interval_count: Option<i64> = .None
+    pub is_active: Option<bool> = .None
+    pub next_payment_date: Option<str> = .None
+    pub payment_date: Option<i64> = .None
+    pub payment_status: Option<str> = .None
+    pub period: Option<i64> = .None
+    pub reference_id: Option<str> = .None
+    pub title: Option<str> = .None
+}
+
+/// Which subscription to cancel, by either ID.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionCancelRequest {
+    @std.Json(omit_empty) pub external_reference_id: str = ""
+    @std.Json(omit_empty) pub reference_id: str = ""
+}
+
+/// Which subscription to open a page for.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionRedirectRequest {
+    @std.Json(omit_empty) pub subscription_id: str = ""
+}
+
+/// The page to send the subscriber to.
+@derive(std.Json, std.Eq, std.Show)
+pub struct SubscriptionRedirectResponse {
+    pub url: Option<str> = .None
+}
+
+/// Creates a subscription.
+pub fn Client.create_subscription(c: Client, payload: SubscriptionCreateRequest) -> SubscriptionCreateResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/subscription/create", payload)?
+}
+
+/// Reads a subscription with its orders.
+pub fn Client.get_subscription(c: Client, payload: SubscriptionGetRequest) -> SubscriptionDetail
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/subscription", payload)?
+}
+
+/// Lists subscriptions. Each row of the page decodes as a `SubscriptionListItem`.
+pub fn Client.list_subscriptions(c: Client, page: i64, per_page: i64) -> PaginatedData
+    needs { http.Client } fails { Error }
+{
+    get(c, "/subscription/list?${page_query(page, per_page)}")?
+}
+
+/// Cancels a subscription.
+pub fn Client.cancel_subscription(c: Client, payload: SubscriptionCancelRequest) needs { http.Client } fails { Error } {
+    let _: std.json.Value = call(c, .Post, "/subscription/cancel", payload)?
+}
+
+/// Reads the page to send a subscriber to.
+pub fn Client.redirect_subscription(c: Client, payload: SubscriptionRedirectRequest) -> SubscriptionRedirectResponse
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/subscription/redirect", payload)?
+}

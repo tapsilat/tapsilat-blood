@@ -1,0 +1,32 @@
+namespace tapsilat
+
+test "tokenize_card" {
+    provide { http.Client.Stub(answers(r#"{"is_success":true,"card_id":"card-1"}"#)) } {
+        let got = api().tokenize_card(CardTokenizeRequest {
+            card_number: "4111111111111111"
+            holder_name: "Ada"
+            expiry_month: "12"
+            expiry_year: "2030"
+            cvv: "000"
+            mode: .Some(1)
+        })?
+        assert got.card_id == .Some("card-1")
+        expect_sent(0, .Post, "$API/tokenization/card/tokenize", r#"{"card_number":"4111111111111111","holder_name":"Ada","expiry_month":"12","expiry_year":"2030","cvv":"000","mode":1}"#)
+    }
+}
+
+test "list_saved_cards" {
+    provide { http.Client.Stub(answers(r#"{"rows":[{"last_four":"1111"}]}"#)) } {
+        let got = api().list_saved_cards(1, 20)?
+        assert (got.rows ?? [])[0].last_four == .Some("1111")
+        expect_sent(0, .Get, "$API/tokenization/card/list?page=1&per_page=20", "")
+    }
+}
+
+test "delete_saved_card" {
+    provide { http.Client.Stub(answers(r#"{"success":true}"#)) } {
+        let got = api().delete_saved_card("a/b 1")?
+        assert got.success == .Some(true)
+        expect_sent(0, .Delete, "$API/tokenization/card/a%2Fb%201", "")
+    }
+}

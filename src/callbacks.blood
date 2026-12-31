@@ -1,0 +1,191 @@
+namespace tapsilat
+
+/// The `data` of an `order_lite` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderCallbackLite {
+    pub id: Option<str> = .None
+    @std.Json(rename: "orderReferenceId") pub order_reference_id: Option<str> = .None
+    @std.Json(rename: "conversationId") pub conversation_id: Option<str> = .None
+    @std.Json(rename: "orderNote") pub order_note: Option<str> = .None
+    @std.Json(rename: "identityNumber") pub identity_number: Option<str> = .None
+    pub transactions: Option<Vec<str>> = .None
+    @std.Json(rename: "orderTerms") pub order_terms: Option<Vec<str>> = .None
+    /// The numeric status as text; `OrderStatus.parse` reads it.
+    pub status: Option<str> = .None
+    @std.Json(rename: "orderPayments") pub order_payments: Option<Vec<OrderPaymentItem>> = .None
+}
+
+/// A payment in an `order_lite` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderPaymentItem {
+    pub r#type: Option<str> = .None
+    pub paid_at: Option<str> = .None
+    pub paid_amount: Option<str> = .None
+}
+
+/// The `data` of an `order` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderCallback {
+    pub id: Option<str> = .None
+    pub partial_payment: Option<bool> = .None
+    pub three_d_force: Option<bool> = .None
+    pub locale: Option<str> = .None
+    pub external_reference_id: Option<str> = .None
+    pub conversation_id: Option<str> = .None
+    pub amount: Option<f64> = .None
+    pub fee: Option<f64> = .None
+    pub tax_amount: Option<f64> = .None
+    pub refund_amount: Option<f64> = .None
+    pub basket_id: Option<str> = .None
+    pub payment_group: Option<str> = .None
+    pub buyer: Option<OrderBuyer> = .None
+    pub shipping_address: Option<OrderShippingAddress> = .None
+    pub billing_address: Option<OrderBillingAddress> = .None
+    pub basket_items: Option<Vec<OrderBasketItem>> = .None
+    pub paid_amount: Option<f64> = .None
+    pub paid_date: Option<str> = .None
+    pub cancel_date: Option<str> = .None
+    pub refund_date: Option<str> = .None
+    pub enabled_installments: Option<Vec<i64>> = .None
+    pub currency: Option<str> = .None
+    pub latitude: Option<f64> = .None
+    pub longitude: Option<f64> = .None
+    pub status: Option<i64> = .None
+    pub reference_id: Option<str> = .None
+    pub organization_id: Option<str> = .None
+    pub user_id: Option<str> = .None
+    pub acquirer_id: Option<str> = .None
+    pub payment_page_id: Option<str> = .None
+    pub sub_merchants: Option<Vec<OrderSubmerchant>> = .None
+    pub payment_success_url: Option<str> = .None
+    pub payment_failure_url: Option<str> = .None
+    pub redirect_success_url: Option<str> = .None
+    pub redirect_failure_url: Option<str> = .None
+    pub sub_organization: Option<Vec<CallbackSubOrganization>> = .None
+    pub order_type: Option<u64> = .None
+    pub related_reference_id: Option<str> = .None
+    pub surcharge_amount: Option<f64> = .None
+    pub descriptor: Option<u64> = .None
+    pub metadata: Option<Vec<OrderMetadata>> = .None
+    pub note: Option<str> = .None
+    pub payment_options: Option<Vec<str>> = .None
+    pub commission_amount: Option<f64> = .None
+    pub three_d_initialized_at: Option<str> = .None
+    pub installment: Option<str> = .None
+    pub scheduled_at: Option<str> = .None
+    /// `auth` or `preauth`.
+    pub payment_mode: Option<str> = .None
+}
+
+/// A suborganization in an `order` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CallbackSubOrganization {
+    pub acquirer: Option<str> = .None
+    pub address: Option<str> = .None
+    pub contact_first_name: Option<str> = .None
+    pub contact_last_name: Option<str> = .None
+    pub contact_email: Option<str> = .None
+    pub contact_phone: Option<str> = .None
+    pub name: Option<str> = .None
+    pub tax_office: Option<str> = .None
+    pub tax_number: Option<str> = .None
+    pub r#type: Option<str> = .None
+}
+
+/// The `data` of an `extended_order` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderCallbackExtended {
+    pub id: Option<str> = .None
+    pub reference_id: Option<str> = .None
+    pub terms: Option<Vec<OrderExtendedTerm>> = .None
+}
+
+/// A payment term in an `extended_order` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderExtendedTerm {
+    pub reference_id: Option<str> = .None
+    pub amount: Option<f64> = .None
+    pub required: Option<bool> = .None
+    pub status: Option<u64> = .None
+    pub sequence: Option<u64> = .None
+    pub payments: Option<Vec<OrderExtendedTermPayment>> = .None
+}
+
+/// A term payment in an `extended_order` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderExtendedTermPayment {
+    pub id: Option<str> = .None
+    pub reference_id: Option<str> = .None
+    pub amount: Option<f64> = .None
+    pub date: Option<str> = .None
+    pub status: Option<u64> = .None
+    pub payment_type: Option<u64> = .None
+    pub payment_type_string: Option<str> = .None
+}
+
+/// The `data` of an `order_payment_detail` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderCallbackDetail {
+    pub id: Option<str> = .None
+    pub organization_id: Option<str> = .None
+    pub order_reference_id: Option<str> = .None
+    pub conversation_id: Option<str> = .None
+    pub rule: Option<OrderDetailRule> = .None
+    pub vpos: Option<OrderDetailVpos> = .None
+    pub order: Option<OrderDetailInfo> = .None
+    @std.Json(rename: "paymentDetails") pub payment_details: Option<OrderDetailPaymentDetails> = .None
+    pub response: Option<str> = .None
+    pub response_json: Option<std.json.Value> = .None
+    pub response_callbacks: Option<std.json.Value> = .None
+    pub order_payment_status: Option<OrderDetailPaymentStatus> = .None
+    pub created_at: Option<str> = .None
+    pub updated_at: Option<str> = .None
+}
+
+/// The order in an `order_payment_detail` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderDetailInfo {
+    pub reference_id: Option<str> = .None
+    pub paid_date: Option<str> = .None
+    pub id: Option<str> = .None
+    pub status: Option<str> = .None
+}
+
+/// The payment in an `order_payment_detail` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderDetailPaymentDetails {
+    pub auth_code: Option<str> = .None
+    pub batch_no: Option<str> = .None
+    pub order_id: Option<str> = .None
+    pub reference_id: Option<str> = .None
+    pub payment_transaction_id: Option<str> = .None
+    pub is_three_ds: Option<bool> = .None
+    pub installment: Option<str> = .None
+}
+
+/// The routing rule in an `order_payment_detail` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderDetailRule {
+    pub name: Option<str> = .None
+    pub id: Option<str> = .None
+}
+
+/// The VPOS in an `order_payment_detail` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderDetailVpos {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub commission_rate: Option<str> = .None
+}
+
+/// The payment's outcome in an `order_payment_detail` callback.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderDetailPaymentStatus {
+    pub code: Option<str> = .None
+    pub message: Option<str> = .None
+    pub is_error: Option<bool> = .None
+    pub masked_pan: Option<str> = .None
+    pub expiry_year: Option<str> = .None
+    pub expiry_month: Option<str> = .None
+    pub acquirer_response: Option<str> = .None
+}

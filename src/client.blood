@@ -58,10 +58,24 @@ priv fn segment(text: str) -> str {
     out
 }
 
-/// A JSON object of string members.
-priv fn string_object(members: Vec<(str, str)>) -> str {
+priv fn page_query(page: i64, per_page: i64) -> str { "page=$page&per_page=$per_page" }
+
+/// Adds `key=value` to `query`.
+priv fn push_param(mut query: str, key: str, value: str) {
+    if !query.is_empty() { query.push("&") }
+    std.url.push_query(mut query, key, value)
+}
+
+/// Adds `key=value` to `query` unless `value` is empty.
+priv fn push_filter(mut query: str, key: str, value: str) {
+    if !value.is_empty() { push_param(mut query, key, value) }
+}
+
+/// A JSON object of one or two string members. The second is left out when its value is empty.
+priv fn string_object(key: str, value: str, key2: str = "", value2: str = "") -> str {
     let object: Map<str, str> = Map.new()
-    for (key, value) in members { object.insert(key.clone(), value.clone()) }
+    object.insert(key.clone(), value.clone())
+    if !value2.is_empty() { object.insert(key2.clone(), value2.clone()) }
     std.json.encode(object)
 }
 

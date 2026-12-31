@@ -1,0 +1,631 @@
+namespace tapsilat
+
+// Values of an order's type.
+pub const ORDER_TYPE_PHYSICAL: u64 = 1
+pub const ORDER_TYPE_VIRTUAL: u64 = 2
+pub const ORDER_TYPE_MARKETPLACE: u64 = 3
+pub const ORDER_TYPE_SUBSCRIPTION: u64 = 4
+pub const ORDER_TYPE_DEPOSIT: u64 = 5
+pub const ORDER_TYPE_MAIL_ORDER: u64 = 6
+pub const ORDER_TYPE_TELEPHONE_ORDER: u64 = 7
+pub const ORDER_TYPE_INVOICE: u64 = 8
+pub const ORDER_TYPE_LOAN: u64 = 9
+pub const ORDER_TYPE_REMITTANCE: u64 = 10
+pub const ORDER_TYPE_CAR_LOAN: u64 = 11
+
+/// The order is held for fraud review; payments are refused until it is decided.
+pub const FRAUD_REVIEW_PENDING: str = "pending"
+/// The review approved the payment: one more attempt with the same card, customer, amount and
+/// fraud metadata is allowed. Approval is not collection.
+pub const FRAUD_REVIEW_APPROVED: str = "approved"
+
+/// An order to create. `locale` (such as `"tr"`), a non-zero `amount` and `currency` (such as
+/// `"TRY"`) are required; fields left at their defaults are not sent.
+@derive(std.Json, std.Eq, std.Show)
+pub struct Order {
+    pub locale: str
+    pub amount: f64
+    @std.Json(omit_empty) pub tax_amount: Option<f64> = .None
+    pub currency: str
+    @std.Json(omit_empty) pub conversation_id: str = ""
+    @std.Json(omit_empty) pub buyer: Option<OrderBuyer> = .None
+    @std.Json(omit_empty) pub shipping_address: Option<OrderShippingAddress> = .None
+    @std.Json(omit_empty) pub billing_address: Option<OrderBillingAddress> = .None
+    @std.Json(omit_empty) pub basket_items: Vec<OrderBasketItem> = []
+    @std.Json(omit_empty) pub submerchants: Vec<OrderSubmerchant> = []
+    @std.Json(omit_empty) pub checkout_design: Option<OrderCheckoutDesign> = .None
+    @std.Json(omit_empty) pub payment_methods: Option<bool> = .None
+    @std.Json(omit_empty) pub payment_failure_url: str = ""
+    @std.Json(omit_empty) pub payment_success_url: str = ""
+    @std.Json(omit_empty) pub redirect_success_url: str = ""
+    @std.Json(omit_empty) pub redirect_failure_url: str = ""
+    @std.Json(omit_empty) pub pf_sub_merchant: Option<OrderPfSubMerchant> = .None
+    @std.Json(omit_empty) pub three_d_force: Option<bool> = .None
+    /// Installment counts from 1 to 12; `parse_installments` reads them from text.
+    @std.Json(omit_empty) pub enabled_installments: Vec<i64> = []
+    @std.Json(omit_empty) pub payment_options: Vec<str> = []
+    @std.Json(omit_empty) pub metadata: Vec<OrderMetadata> = []
+    @std.Json(omit_empty) pub payment_terms: Vec<OrderPaymentTerm> = []
+    @std.Json(omit_empty) pub paid_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub external_reference_id: str = ""
+    @std.Json(omit_empty) pub partial_payment: Option<bool> = .None
+    /// `"auth"` (the default) or `"preauth"`.
+    @std.Json(omit_empty) pub payment_mode: str = ""
+    @std.Json(omit_empty) pub consents: Vec<OrderConsent> = []
+    @std.Json(omit_empty) pub order_cards: Vec<OrderCard> = []
+    @std.Json(omit_empty) pub sub_organization: Option<OrderSubOrganization> = .None
+    @std.Json(omit_empty) pub order_vpos_id: str = ""
+}
+
+/// The buyer of an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderBuyer {
+    @std.Json(omit_empty) pub id: str = ""
+    @std.Json(omit_empty) pub name: str = ""
+    @std.Json(omit_empty) pub surname: str = ""
+    @std.Json(omit_empty) pub email: str = ""
+    /// `Client.create_order` strips spaces, dashes and parentheses, and refuses what isn't a phone
+    /// number.
+    @std.Json(omit_empty) pub gsm_number: str = ""
+    @std.Json(omit_empty) pub identity_number: str = ""
+    @std.Json(omit_empty) pub registration_date: str = ""
+    @std.Json(omit_empty) pub registration_address: str = ""
+    @std.Json(omit_empty) pub last_login_date: str = ""
+    @std.Json(omit_empty) pub city: str = ""
+    @std.Json(omit_empty) pub country: str = ""
+    @std.Json(omit_empty) pub zip_code: str = ""
+    @std.Json(omit_empty) pub ip: str = ""
+    /// As YYYY-MM-DD.
+    @std.Json(omit_empty) pub birth_date: str = ""
+    @std.Json(omit_empty) pub title: str = ""
+    @std.Json(omit_empty) pub income_type: str = ""
+    @std.Json(omit_empty) pub education: str = ""
+    @std.Json(omit_empty) pub occupation: str = ""
+}
+
+/// The billing address of an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderBillingAddress {
+    /// `PERSONAL` or `BUSINESS`.
+    @std.Json(omit_empty) pub billing_type: str = ""
+    /// An ISO 3166-1 alpha-2 country code.
+    @std.Json(omit_empty) pub citizenship: str = ""
+    /// The legal title.
+    @std.Json(omit_empty) pub title: str = ""
+    @std.Json(omit_empty) pub tax_office: str = ""
+    @std.Json(omit_empty) pub address: str = ""
+    @std.Json(omit_empty) pub zip_code: str = ""
+    @std.Json(omit_empty) pub city: str = ""
+    @std.Json(omit_empty) pub district: str = ""
+    @std.Json(omit_empty) pub country: str = ""
+    @std.Json(omit_empty) pub contact_name: str = ""
+    @std.Json(omit_empty) pub contact_phone: str = ""
+    /// The identity number when `billing_type` is `PERSONAL`.
+    @std.Json(omit_empty) pub vat_number: str = ""
+    @std.Json(omit_empty) pub neighbourhood: str = ""
+    @std.Json(omit_empty) pub street1: str = ""
+    @std.Json(omit_empty) pub street2: str = ""
+    @std.Json(omit_empty) pub street3: str = ""
+}
+
+/// The shipping address of an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderShippingAddress {
+    @std.Json(omit_empty) pub address: str = ""
+    @std.Json(omit_empty) pub zip_code: str = ""
+    @std.Json(omit_empty) pub city: str = ""
+    @std.Json(omit_empty) pub country: str = ""
+    @std.Json(omit_empty) pub contact_name: str = ""
+    @std.Json(omit_empty) pub tracking_code: str = ""
+    @std.Json(omit_empty) pub shipping_date: str = ""
+}
+
+/// One item of an order's basket.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderBasketItem {
+    @std.Json(omit_empty) pub id: str = ""
+    pub price: f64 = 0.0
+    @std.Json(omit_empty) pub name: str = ""
+    @std.Json(omit_empty) pub category1: str = ""
+    @std.Json(omit_empty) pub category2: str = ""
+    @std.Json(omit_empty) pub item_type: str = ""
+    /// Set in responses only, like the refund and payment amounts and `item_payments`.
+    @std.Json(omit_empty) pub status: Option<u64> = .None
+    @std.Json(omit_empty) pub refunded_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub refundable_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub paid_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub paidable_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub coupon: str = ""
+    @std.Json(omit_empty) pub coupon_discount: Option<f64> = .None
+    @std.Json(omit_empty) pub item_payments: Vec<OrderItemPayment> = []
+    @std.Json(omit_empty) pub quantity: Option<i64> = .None
+    @std.Json(omit_empty) pub quantity_float: Option<f64> = .None
+    @std.Json(omit_empty) pub quantity_unit: str = ""
+    /// `fraud_item_data` builds this for the fraud screening of one item.
+    @std.Json(omit_empty) pub data: str = ""
+    @std.Json(omit_empty) pub commission_amount: Option<f64> = .None
+    @std.Json(omit_empty) pub sub_merchant_key: str = ""
+    @std.Json(omit_empty) pub sub_merchant_price: str = ""
+    /// The earliest time the item's payout may be released (RFC 3339).
+    @std.Json(omit_empty) pub payout_release_at: Option<str> = .None
+    @std.Json(omit_empty) pub payer: Option<OrderBasketItemPayer> = .None
+    /// The merchant category code.
+    @std.Json(omit_empty) pub mcc: str = ""
+}
+
+/// Who pays for a basket item.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderBasketItemPayer {
+    @std.Json(omit_empty) pub address: str = ""
+    @std.Json(omit_empty) pub reference_id: str = ""
+    @std.Json(omit_empty) pub tax_office: str = ""
+    @std.Json(omit_empty) pub title: str = ""
+    @std.Json(omit_empty) pub r#type: str = ""
+    @std.Json(omit_empty) pub vat: str = ""
+    @std.Json(omit_empty) pub name: str = ""
+    @std.Json(omit_empty) pub surname: str = ""
+    @std.Json(omit_empty) pub identity_number: str = ""
+    @std.Json(omit_empty) pub email: str = ""
+    @std.Json(omit_empty) pub phone: str = ""
+}
+
+/// A submerchant's share of a basket item.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderSubmerchant {
+    pub amount: f64 = 0.0
+    @std.Json(omit_empty) pub order_basket_item_id: str = ""
+    @std.Json(omit_empty) pub merchant_reference_id: str = ""
+}
+
+/// One metadata entry of an order; `fraud_metadata` builds the ones for fraud screening.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderMetadata {
+    @std.Json(omit_empty) pub key: str = ""
+    @std.Json(omit_empty) pub value: str = ""
+}
+
+/// A payment term of a new order. `due_date` is required on every term. Both dates are RFC 3339
+/// timestamps such as `2026-01-15T00:00:00Z`; other formats are refused.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderPaymentTerm {
+    @std.Json(omit_empty) pub amount: Option<f64> = .None
+    @std.Json(omit_empty) pub data: str = ""
+    @std.Json(omit_empty) pub due_date: str = ""
+    @std.Json(omit_empty) pub paid_date: str = ""
+    @std.Json(omit_empty) pub required: Option<bool> = .None
+    @std.Json(omit_empty) pub status: str = ""
+    @std.Json(omit_empty) pub term_reference_id: str = ""
+    @std.Json(omit_empty) pub term_sequence: Option<i64> = .None
+}
+
+/// The payment facilitator's submerchant of an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderPfSubMerchant {
+    @std.Json(omit_empty) pub address: str = ""
+    @std.Json(omit_empty) pub city: str = ""
+    @std.Json(omit_empty) pub country: str = ""
+    @std.Json(omit_empty) pub country_iso_code: str = ""
+    @std.Json(omit_empty) pub id: str = ""
+    @std.Json(omit_empty) pub mcc: str = ""
+    @std.Json(omit_empty) pub name: str = ""
+    @std.Json(omit_empty) pub org_id: str = ""
+    @std.Json(omit_empty) pub postal_code: str = ""
+    @std.Json(omit_empty) pub terminal_no: str = ""
+    @std.Json(omit_empty) pub submerchant_nin: str = ""
+    @std.Json(omit_empty) pub submerchant_url: str = ""
+    @std.Json(omit_empty) pub switch_id: str = ""
+    @std.Json(omit_empty) pub national_id: str = ""
+}
+
+/// The suborganization an order is created for.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderSubOrganization {
+    @std.Json(omit_empty) pub organization_name: str = ""
+    @std.Json(omit_empty) pub email: str = ""
+    @std.Json(omit_empty) pub iban: str = ""
+    @std.Json(omit_empty) pub address: str = ""
+    @std.Json(omit_empty) pub currency: str = ""
+    @std.Json(omit_empty) pub acquirer: str = ""
+    @std.Json(omit_empty) pub tax_office: str = ""
+    @std.Json(omit_empty) pub tax_number: str = ""
+    @std.Json(omit_empty) pub gsm_number: str = ""
+    @std.Json(omit_empty) pub contact_first_name: str = ""
+    @std.Json(omit_empty) pub contact_last_name: str = ""
+    @std.Json(omit_empty) pub identity_number: str = ""
+    @std.Json(omit_empty) pub legal_company_title: str = ""
+    @std.Json(omit_empty) pub sub_merchant_key: str = ""
+    @std.Json(omit_empty) pub sub_merchant_type: str = ""
+    @std.Json(omit_empty) pub sub_merchant_external_id: str = ""
+}
+
+/// The checkout page's branding for one order. Colors are hex values such as `#ffffff`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderCheckoutDesign {
+    @std.Json(omit_empty) pub logo: str = ""
+    @std.Json(omit_empty) pub input_background_color: str = ""
+    @std.Json(omit_empty) pub pay_button_color: str = ""
+    @std.Json(omit_empty) pub input_text_color: str = ""
+    @std.Json(omit_empty) pub label_text_color: str = ""
+    @std.Json(omit_empty) pub left_background_color: str = ""
+    @std.Json(omit_empty) pub right_background_color: str = ""
+    @std.Json(omit_empty) pub text_color: str = ""
+    @std.Json(omit_empty) pub pay_button_text_color: str = ""
+    @std.Json(omit_empty) pub page_background_color: str = ""
+    @std.Json(omit_empty) pub border_color: str = ""
+    @std.Json(omit_empty) pub input_border_color: str = ""
+    @std.Json(omit_empty) pub accent_color: str = ""
+    @std.Json(omit_empty) pub text_muted_color: str = ""
+    @std.Json(omit_empty) pub surface_muted_color: str = ""
+    @std.Json(omit_empty) pub dark_mode_enabled: Option<bool> = .None
+    @std.Json(omit_empty) pub dark_colors: Map<str, str> = Map.new()
+}
+
+/// A consent text the buyer must accept on the checkout page.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderConsent {
+    @std.Json(omit_empty) pub title: str = ""
+    @std.Json(omit_empty) pub url: str = ""
+}
+
+/// A saved card to use for the order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderCard {
+    @std.Json(omit_empty) pub card_id: str = ""
+    @std.Json(omit_empty) pub card_sequence: Option<u64> = .None
+}
+
+/// A created order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderResponse {
+    pub order_id: Option<str> = .None
+    pub reference_id: Option<str> = .None
+    /// The page where the buyer pays, or `.None` when it could not be read;
+    /// `Client.get_checkout_url` asks again.
+    pub checkout_url: Option<str> = .None
+    pub error: Option<str> = .None
+}
+
+/// An order as the API returns it.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderDetail {
+    pub locale: Option<str> = .None
+    pub error: Option<str> = .None
+    pub code: Option<i64> = .None
+    pub reference_id: Option<str> = .None
+    pub amount: Option<str> = .None
+    pub total: Option<str> = .None
+    pub paid_amount: Option<str> = .None
+    pub refunded_amount: Option<str> = .None
+    pub created_at: Option<str> = .None
+    pub currency: Option<str> = .None
+    /// The numeric status; `OrderStatus.from_code` reads it.
+    pub status: Option<i32> = .None
+    pub status_enum: Option<str> = .None
+    pub buyer: Option<OrderBuyer> = .None
+    pub shipping_address: Option<OrderShippingAddress> = .None
+    pub checkout_design: Option<OrderCheckoutDesignDetail> = .None
+    pub billing_address: Option<OrderBillingAddress> = .None
+    pub basket_items: Option<Vec<OrderBasketItem>> = .None
+    pub payment_terms: Option<Vec<OrderPaymentTermDetail>> = .None
+    pub payment_failure_url: Option<str> = .None
+    pub payment_success_url: Option<str> = .None
+    pub redirect_success_url: Option<str> = .None
+    pub redirect_failure_url: Option<str> = .None
+    pub checkout_url: Option<str> = .None
+    pub conversation_id: Option<str> = .None
+    pub payment_options: Option<Vec<str>> = .None
+    pub external_reference_id: Option<str> = .None
+    pub metadata: Option<Vec<OrderMetadata>> = .None
+    pub payment_requests: Option<Vec<OrderPaymentRequest>> = .None
+    pub refund_cancel_requests: Option<Vec<OrderRefundCancelRequest>> = .None
+    pub customer_paid_amount: Option<f64> = .None
+}
+
+/// A payment made for one basket item.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderItemPayment {
+    pub id: Option<str> = .None
+    pub amount: Option<f64> = .None
+    pub paid_date: Option<str> = .None
+    pub masked_bin: Option<str> = .None
+    pub card_brand: Option<str> = .None
+    pub refunded_amount: Option<f64> = .None
+    pub refundable_amount: Option<f64> = .None
+    pub refunded_date: Option<str> = .None
+    pub refunded: Option<bool> = .None
+    pub status: Option<u64> = .None
+    pub r#type: Option<str> = .None
+}
+
+/// A payment term of an existing order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderPaymentTermDetail {
+    pub id: Option<str> = .None
+    pub hash_id: Option<str> = .None
+    pub term_sequence: Option<u64> = .None
+    pub required: Option<bool> = .None
+    pub due_date: Option<str> = .None
+    pub paid_date: Option<str> = .None
+    pub amount: Option<f64> = .None
+    pub term_reference_id: Option<str> = .None
+    pub status: Option<str> = .None
+    pub payments: Option<Vec<OrderTermPayment>> = .None
+    pub data: Option<str> = .None
+}
+
+/// A payment made against a payment term.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderTermPayment {
+    pub id: Option<str> = .None
+    pub term_id: Option<str> = .None
+    pub amount: Option<f64> = .None
+    pub paid_date: Option<str> = .None
+    pub masked_bin: Option<str> = .None
+    pub card_brand: Option<str> = .None
+    pub refunded_amount: Option<f64> = .None
+    pub refundable_amount: Option<f64> = .None
+    pub refunded: Option<bool> = .None
+    pub status: Option<u64> = .None
+    /// The payment's type: credit card, bank transfer and so on.
+    pub r#type: Option<u64> = .None
+}
+
+/// A payment attempt recorded on an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderPaymentRequest {
+    pub id: Option<str> = .None
+    pub date: Option<str> = .None
+    pub payment_mode: Option<str> = .None
+    pub amount: Option<str> = .None
+    pub card_hash: Option<str> = .None
+    pub masked_card: Option<str> = .None
+    pub paid: Option<bool> = .None
+    pub r#type: Option<str> = .None
+}
+
+/// A refund or cancellation request recorded on an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderRefundCancelRequest {
+    pub id: Option<str> = .None
+    pub amount: Option<str> = .None
+    pub status: Option<u64> = .None
+    pub reason: Option<str> = .None
+    pub r#type: Option<u64> = .None
+    pub term_id: Option<str> = .None
+    pub item_id: Option<str> = .None
+    pub created_at: Option<str> = .None
+}
+
+/// The checkout page's branding of an existing order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderCheckoutDesignDetail {
+    pub logo: Option<str> = .None
+    pub input_background_color: Option<str> = .None
+    pub input_text_color: Option<str> = .None
+    pub label_text_color: Option<str> = .None
+    pub left_background_color: Option<str> = .None
+    pub right_background_color: Option<str> = .None
+    pub text_color: Option<str> = .None
+    pub placeholder_color: Option<str> = .None
+    pub pay_button_color: Option<str> = .None
+    pub pay_button_text_color: Option<str> = .None
+    pub page_background_color: Option<str> = .None
+    pub border_color: Option<str> = .None
+    pub input_border_color: Option<str> = .None
+    pub accent_color: Option<str> = .None
+    pub text_muted_color: Option<str> = .None
+    pub surface_muted_color: Option<str> = .None
+    pub dark_mode_enabled: Option<bool> = .None
+    pub dark_colors: Option<Map<str, str>> = .None
+}
+
+/// The answer of `Client.get_order_status`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderStatusResponse {
+    /// The status name; `OrderStatus.parse` reads it.
+    pub status: Option<str> = .None
+    pub error: Option<str> = .None
+    /// `FRAUD_REVIEW_PENDING` or `FRAUD_REVIEW_APPROVED`; `.None` or empty when no review applies.
+    pub fraud_review: Option<str> = .None
+}
+
+/// One page of a list whose rows are untyped JSON.
+@derive(std.Json, std.Eq, std.Show)
+pub struct PaginatedData {
+    pub page: Option<i64> = .None
+    pub per_page: Option<i64> = .None
+    pub total: Option<i64> = .None
+    pub total_pages: Option<i64> = .None
+    pub rows: Option<std.json.Value> = .None
+    pub error: Option<str> = .None
+}
+
+/// One page of `Client.get_order_submerchants`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderSubmerchantListResponse {
+    pub page: Option<i64> = .None
+    pub per_page: Option<i64> = .None
+    pub total: Option<i64> = .None
+    pub total_pages: Option<i64> = .None
+    pub row: Option<Vec<OrderSubmerchantListItem>> = .None
+}
+
+/// A row of `OrderSubmerchantListResponse`.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderSubmerchantListItem {
+    pub id: Option<str> = .None
+    pub name: Option<str> = .None
+    pub email: Option<str> = .None
+    pub submerchant_type: Option<str> = .None
+    pub submerchant_key: Option<str> = .None
+    pub labels: Option<str> = .None
+    pub status: Option<str> = .None
+    pub acquirer: Option<str> = .None
+}
+
+/// Which orders to list. An empty field doesn't filter.
+@derive(std.Eq, std.Show)
+pub struct OrderListFilter {
+    /// From 1; the server reads 0 as 1.
+    pub page: i64 = 1
+    /// At most 100; the server reads 0 as 10.
+    pub per_page: i64 = 10
+    pub start_date: str = ""
+    pub end_date: str = ""
+    pub organization_id: str = ""
+    pub conversation_id: str = ""
+    pub related_reference_id: str = ""
+    pub buyer_id: str = ""
+    pub status: Option<OrderStatus> = .None
+}
+
+/// Creates an order and reads its checkout page's URL. The buyer's phone number is cleaned with
+/// `clean_gsm_number` first.
+///
+/// When only reading the URL fails, the order exists and is returned without it.
+pub fn Client.create_order(c: Client, order: Order) -> OrderResponse needs { http.Client } fails { Error } {
+    let sent = order.clone()
+    if order.buyer is .Some(buyer) {
+        let cleaned = buyer.clone()
+        cleaned.gsm_number = clean_gsm_number(buyer.gsm_number)?
+        sent.buyer = .Some(cleaned)
+    }
+    let created: OrderResponse = call(c, .Post, "/order/create", sent)?
+    if created.reference_id is .Some(id) && !id.is_empty() {
+        let url = c.get_checkout_url(id) ?? .None
+        if url is .Some(page) && !page.is_empty() { created.checkout_url = url }
+    }
+    created
+}
+
+/// Reads an order by its reference ID.
+pub fn Client.get_order(c: Client, reference_id: str) -> OrderDetail needs { http.Client } fails { Error } {
+    get(c, "/order/${segment(reference_id)}")?
+}
+
+/// Reads an order by the conversation ID it was created with.
+pub fn Client.get_order_by_conversation_id(c: Client, conversation_id: str) -> OrderDetail
+    needs { http.Client } fails { Error }
+{
+    get(c, "/order/conversation/${segment(conversation_id)}")?
+}
+
+/// Lists orders, of one buyer when `buyer_id` is set.
+pub fn Client.get_orders(c: Client, page: i64, per_page: i64, buyer_id: str = "") -> PaginatedData
+    needs { http.Client } fails { Error }
+{
+    let query = page_query(page, per_page)
+    push_filter(mut query, "buyer_id", buyer_id)
+    get(c, "/order/list?$query")?
+}
+
+/// Lists orders by date, organization and related order. `get_order_list_with_filter` takes every
+/// filter.
+pub fn Client.get_order_list(
+    c: Client, page: i64, per_page: i64,
+    start_date: str = "", end_date: str = "", organization_id: str = "", related_reference_id: str = "",
+) -> PaginatedData needs { http.Client } fails { Error } {
+    c.get_order_list_with_filter(OrderListFilter {
+        page
+        per_page
+        start_date: start_date.clone()
+        end_date: end_date.clone()
+        organization_id: organization_id.clone()
+        related_reference_id: related_reference_id.clone()
+    })?
+}
+
+/// Lists orders with every filter the endpoint takes.
+pub fn Client.get_order_list_with_filter(c: Client, filter: OrderListFilter) -> PaginatedData
+    needs { http.Client } fails { Error }
+{
+    let query = page_query(filter.page, filter.per_page)
+    push_filter(mut query, "start_date", filter.start_date)
+    push_filter(mut query, "end_date", filter.end_date)
+    push_filter(mut query, "organization_id", filter.organization_id)
+    push_filter(mut query, "conversation_id", filter.conversation_id)
+    push_filter(mut query, "related_reference_id", filter.related_reference_id)
+    push_filter(mut query, "buyer_id", filter.buyer_id)
+    if filter.status is .Some(status) { push_filter(mut query, "status", "${status.code()}") }
+    get(c, "/order/list?$query")?
+}
+
+/// Lists the submerchants that orders can name.
+pub fn Client.get_order_submerchants(c: Client, page: i64, per_page: i64) -> OrderSubmerchantListResponse
+    needs { http.Client } fails { Error }
+{
+    get(c, "/order/submerchants?${page_query(page, per_page)}")?
+}
+
+/// The page where the buyer pays an order.
+pub fn Client.get_checkout_url(c: Client, reference_id: str) -> Option<str> needs { http.Client } fails { Error } {
+    c.get_order(reference_id)?.checkout_url
+}
+
+/// Reads an order's status, and its fraud review when one applies.
+pub fn Client.get_order_status(c: Client, reference_id: str) -> OrderStatusResponse
+    needs { http.Client } fails { Error }
+{
+    get(c, "/order/${segment(reference_id)}/status")?
+}
+
+/// Reads an order's payment details.
+pub fn Client.get_order_payment_details(c: Client, reference_id: str) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    get(c, "/order/${segment(reference_id)}/payment-details")?
+}
+
+/// Reads an order's payment details by its conversation ID.
+pub fn Client.get_order_payment_details_by_conversation_id(c: Client, conversation_id: str) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    call_raw(c, .Post, "/order/payment-details", .Some(string_object("conversation_id", conversation_id)))?
+}
+
+/// Lists an order's transactions; empty when there are none.
+pub fn Client.get_order_transactions(c: Client, reference_id: str) -> Vec<std.json.Value>
+    needs { http.Client } fails { Error }
+{
+    let rows: Option<Vec<std.json.Value>> = get(c, "/order/${segment(reference_id)}/transactions")?
+    rows ?? []
+}
+
+/// Looks up the ID of an order from its reference ID, for the calls that take one. Fails
+/// `Error.OrderIdNotFound` when the order has no conversation ID or its list row is missing.
+pub fn Client.get_order_id(c: Client, reference_id: str) -> str needs { http.Client } fails { Error } {
+    let conversation_id = c.get_order(reference_id)?.conversation_id ?? ""
+    if conversation_id.is_empty() { fail .OrderIdNotFound }
+    let page = c.get_order_list_with_filter(OrderListFilter { page: 1, per_page: 50, conversation_id })?
+    let .Some(rows) = page.rows else { fail .OrderIdNotFound }
+    for i in 0..rows.len() {
+        let .Some(row) = rows.at_view(i) else { break }
+        if text_member(row, "reference_id") == reference_id {
+            let id = text_member(row, "id")
+            if !id.is_empty() { return id }
+        }
+    }
+    fail .OrderIdNotFound
+}
+
+/// Ends an order that isn't paid yet.
+pub fn Client.order_terminate(c: Client, reference_id: str) -> std.json.Value needs { http.Client } fails { Error } {
+    call_raw(c, .Post, "/order/terminate", .Some(string_object("reference_id", reference_id)))?
+}
+
+/// Asks the server to send an order's callback again.
+pub fn Client.order_manual_callback(c: Client, reference_id: str, conversation_id: str = "") -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    let body = string_object("reference_id", reference_id, "conversation_id", conversation_id)
+    call_raw(c, .Post, "/order/callback", .Some(body))?
+}
+
+/// Links an order to another order's reference ID.
+pub fn Client.order_related_update(c: Client, reference_id: str, related_reference_id: str) -> std.json.Value
+    needs { http.Client } fails { Error }
+{
+    // The endpoint is spelled this way.
+    let body = string_object("reference_id", reference_id, "related_reference_id", related_reference_id)
+    call_raw(c, .Patch, "/order/releated", .Some(body))?
+}

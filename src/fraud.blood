@@ -27,10 +27,3 @@ pub fn fraud_item_data(attributes: Map<str, str>) -> str {
 
 @derive(std.Json)
 priv struct ItemData { fraud: Map<str, str> }
-
-/// One metadata entry of an order.
-@derive(std.Json, std.Eq, std.Show)
-pub struct OrderMetadata {
-    pub key: str = ""
-    pub value: str = ""
-}

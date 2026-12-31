@@ -1,0 +1,90 @@
+namespace tapsilat
+
+/// Which card to list installment options for.
+@derive(std.Eq, std.Show)
+pub struct CardInstallmentsRequest {
+    /// The card's first digits, at least 8.
+    pub bin: str
+    pub amount: f64
+    /// A currency unit or name such as `TRY`.
+    pub currency: str
+    pub is_three_d: bool = false
+}
+
+/// Which amount to list the installment table for.
+@derive(std.Eq, std.Show)
+pub struct InstallmentTableRequest {
+    pub amount: f64
+    /// A currency unit or name such as `TRY`.
+    pub currency: str
+    pub is_three_d: bool = false
+}
+
+/// The installment options available for a card.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CardInstallmentsResponse {
+    pub is_installment_available: Option<bool> = .None
+    pub installments: Option<Vec<CardInstallment>> = .None
+}
+
+/// One installment option with its commission.
+@derive(std.Json, std.Eq, std.Show)
+pub struct CardInstallment {
+    pub installment: Option<u64> = .None
+    pub amount: Option<str> = .None
+    pub total_amount: Option<str> = .None
+    pub commission_rate: Option<f64> = .None
+    pub monthly_payment: Option<str> = .None
+}
+
+/// The installment table for every card program.
+@derive(std.Json, std.Eq, std.Show)
+pub struct InstallmentTableResponse {
+    pub groups: Option<Vec<InstallmentTableGroup>> = .None
+}
+
+/// The installment rows of one bank card program.
+@derive(std.Json, std.Eq, std.Show)
+pub struct InstallmentTableGroup {
+    pub bank: Option<str> = .None
+    pub program: Option<str> = .None
+    pub program_code: Option<str> = .None
+    pub rows: Option<Vec<InstallmentTableRow>> = .None
+}
+
+/// One installment count within a card program.
+@derive(std.Json, std.Eq, std.Show)
+pub struct InstallmentTableRow {
+    pub installment: Option<u64> = .None
+    pub installment_amount: Option<str> = .None
+    pub total_amount: Option<str> = .None
+    pub commission_rate: Option<f64> = .None
+    pub is_interest_free: Option<bool> = .None
+}
+
+/// Lists the installment options and commission rates for a card and an amount.
+pub fn Client.get_card_installments(c: Client, req: CardInstallmentsRequest) -> CardInstallmentsResponse
+    needs { http.Client } fails { Error }
+{
+    let query: str = ""
+    push_param(mut query, "bin", req.bin)
+    push_amount(mut query, req.amount, req.currency, req.is_three_d)
+    get(c, "/card/installments?$query")?
+}
+
+/// Lists installment options by bank card program, each row with an interest-free flag.
+pub fn Client.get_installment_table(c: Client, req: InstallmentTableRequest) -> InstallmentTableResponse
+    needs { http.Client } fails { Error }
+{
+    let query: str = ""
+    push_amount(mut query, req.amount, req.currency, req.is_three_d)
+    get(c, "/card/installment-table?$query")?
+}
+
+priv fn push_amount(mut query: str, amount: f64, currency: str, is_three_d: bool) {
+    // A whole amount is sent as `100`, not `100.0`.
+    let text = "$amount"
+    push_param(mut query, "amount", if text.ends_with(".0") { text[0..text.len() - 2].clone() } else { text })
+    push_param(mut query, "currency", currency)
+    if is_three_d { push_param(mut query, "is_three_d", "true") }
+}

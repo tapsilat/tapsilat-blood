@@ -1,0 +1,56 @@
+namespace tapsilat
+
+test "get_order_payments" {
+    provide { http.Client.Stub(answers(r#"{"payments":[{"id":"p-1"}],"total_amount":149.99}"#)) } {
+        let got = api().get_order_payments(GetOrderPaymentsRequest { order_reference_id: "ref-1" })?
+        assert got.total_amount == .Some(149.99)
+        assert (got.payments ?? [])[0].id == .Some("p-1")
+        expect_sent(0, .Post, "$API/order/payments", r#"{"order_reference_id":"ref-1"}"#)
+    }
+}
+
+test "charge_order" {
+    provide { http.Client.Stub(answers(r#"{"isSuccess":false,"errorCode":"51"}"#)) } {
+        let got = api().charge_order(OrderChargeRequest { order_reference_id: "ref-1", retry: .Some(true) })?
+        assert got.is_success == .Some(false)
+        assert got.error_code == .Some("51")
+        expect_sent(0, .Post, "$API/order/charge", r#"{"order_reference_id":"ref-1","retry":true}"#)
+    }
+}
+
+test "cancel_order" {
+    provide { http.Client.Stub(answers(r#"{"is_success":true}"#)) } {
+        let got = api().cancel_order(CancelOrder { reference_id: "ref-1" })?
+        assert got.is_success == .Some(true)
+        expect_sent(0, .Post, "$API/order/cancel", r#"{"reference_id":"ref-1"}"#)
+    }
+}
+
+test "refund_order" {
+    provide { http.Client.Stub(answers(r#"{"is_success":true}"#)) } {
+        let got = api().refund_order(RefundOrder { reference_id: "ref-1", amount: 25.5, order_item_id: "item-1" })?
+        assert got.is_success == .Some(true)
+        expect_sent(0, .Post, "$API/order/refund", r#"{"reference_id":"ref-1","amount":25.5,"order_item_id":"item-1"}"#)
+    }
+}
+
+test "refund_all_order" {
+    provide { http.Client.Stub(answers(r#"{"status":"success"}"#)) } {
+        let got = api().refund_all_order("ref-1")?
+        assert got.status == .Some("success")
+        expect_sent(0, .Post, "$API/order/refund-all", r#"{"reference_id":"ref-1"}"#)
+    }
+}
+
+test "add_order_oip" {
+    provide { http.Client.Stub(answers(r#"{"id":"oip-1"}"#)) } {
+        let got = api().add_order_oip(OrderOipRequest {
+            order_id: "order-1"
+            basket_item_id: "item-1"
+            amount: 10.5
+            r#type: ORDER_ITEM_PAYMENT_TYPE_MONEY_TRANSFER
+        })?
+        assert got.encode() == r#"{"id":"oip-1"}"#
+        expect_sent(0, .Post, "$API/order/oip", r#"{"order_id":"order-1","basket_item_id":"item-1","amount":10.5,"type":2}"#)
+    }
+}

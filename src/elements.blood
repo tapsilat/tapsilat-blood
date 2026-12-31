@@ -1,0 +1,113 @@
+namespace tapsilat
+
+// Purposes of an Elements session.
+pub const ELEMENTS_PURPOSE_TOKENIZE: str = "tokenize"
+pub const ELEMENTS_PURPOSE_PAY: str = "pay"
+
+// Tokenize modes of an Elements session.
+/// 3D Secure.
+pub const ELEMENTS_MODE_SECURE: i32 = 1
+pub const ELEMENTS_MODE_HALF_SECURE: i32 = 2
+pub const ELEMENTS_MODE_NON_SECURE: i32 = 3
+
+// Statuses of an Elements session.
+pub const ELEMENTS_STATUS_REQUIRES_PAYMENT_METHOD: str = "requires_payment_method"
+pub const ELEMENTS_STATUS_PROCESSING: str = "processing"
+pub const ELEMENTS_STATUS_REQUIRES_ACTION: str = "requires_action"
+pub const ELEMENTS_STATUS_SUCCEEDED: str = "succeeded"
+pub const ELEMENTS_STATUS_FAILED: str = "failed"
+pub const ELEMENTS_STATUS_EXPIRED: str = "expired"
+pub const ELEMENTS_STATUS_CANCELED: str = "canceled"
+
+/// An Elements session to open.
+@derive(std.Json, std.Eq, std.Show)
+pub struct ElementsSessionCreateRequest {
+    /// `ELEMENTS_PURPOSE_TOKENIZE` or `ELEMENTS_PURPOSE_PAY`.
+    pub purpose: str
+    /// Required to pay.
+    @std.Json(omit_empty) pub order_reference_id: str = ""
+    /// The owner of the card to tokenize, scoped to the caller's organization.
+    @std.Json(omit_empty) pub user_id: str = ""
+    @std.Json(omit_empty) pub user_email: str = ""
+    /// How to tokenize: `ELEMENTS_MODE_SECURE`, `ELEMENTS_MODE_HALF_SECURE` or
+    /// `ELEMENTS_MODE_NON_SECURE`.
+    @std.Json(omit_empty) pub mode: Option<i32> = .None
+    /// Lets the buyer save the card while paying.
+    @std.Json(omit_empty) pub save_card: Option<bool> = .None
+    /// Pays with a saved card of the order's customer: the card sheet shows that card and asks only
+    /// for its CVC. It can't be combined with `save_card`.
+    @std.Json(omit_empty) pub card_id: str = ""
+}
+
+/// The authoritative state of an Elements session. Timestamps are RFC 3339.
+@derive(std.Json, std.Eq, std.Show)
+pub struct ElementsSession {
+    pub id: Option<str> = .None
+    pub purpose: Option<str> = .None
+    /// One of the `ELEMENTS_STATUS_*` constants.
+    pub status: Option<str> = .None
+    pub order_reference_id: Option<str> = .None
+    pub user_id: Option<str> = .None
+    pub attempts: Option<i32> = .None
+    pub max_attempts: Option<i32> = .None
+    pub created_at: Option<str> = .None
+    pub expires_at: Option<str> = .None
+    pub completed_at: Option<str> = .None
+    pub card: Option<ElementsCardSummary> = .None
+    pub last_error: Option<ElementsError> = .None
+}
+
+/// The card a session used. For a session opened with a `card_id`, `id` is that card and
+/// `exp_month` and `exp_year` are 0.
+@derive(std.Json, std.Eq, std.Show)
+pub struct ElementsCardSummary {
+    pub id: Option<str> = .None
+    pub brand: Option<str> = .None
+    pub last4: Option<str> = .None
+    pub exp_month: Option<i32> = .None
+    pub exp_year: Option<i32> = .None
+}
+
+/// Why a session's last attempt failed. The code `card_unavailable` means the saved card was
+/// deleted after the session was opened: nothing was charged and the session is failed.
+@derive(std.Json, std.Eq, std.Show)
+pub struct ElementsError {
+    pub code: Option<str> = .None
+    pub message: Option<str> = .None
+    pub retryable: Option<bool> = .None
+}
+
+/// A session that was just opened. Hand `client_secret` to the app that opens the card sheet: it is
+/// returned only once. Don't log or store it; printing the session shows it as `<REDACTED>`.
+@derive(std.Json, std.Eq)
+pub struct ElementsSessionWithSecret {
+    @std.Json(flatten: true) pub session: ElementsSession
+    pub client_secret: Option<str> = .None
+    pub elements_base_url: Option<str> = .None
+}
+
+impl std.Show for ElementsSessionWithSecret {
+    fn show(x: Self, mut s: str) {
+        s.push("ElementsSessionWithSecret { session: ${x.session}, client_secret: <REDACTED>, ")
+        s.push("elements_base_url: ${x.elements_base_url} }")
+    }
+}
+
+/// Opens a Tapsilat Elements session.
+pub fn Client.create_elements_session(c: Client, payload: ElementsSessionCreateRequest) -> ElementsSessionWithSecret
+    needs { http.Client } fails { Error }
+{
+    call(c, .Post, "/elements/sessions", payload)?
+}
+
+/// Reads a session's authoritative state and outcome. Read it on your backend before fulfilling,
+/// rather than trusting what the app reports.
+pub fn Client.get_elements_session(c: Client, id: str) -> ElementsSession needs { http.Client } fails { Error } {
+    get(c, "/elements/sessions/${segment(id)}")?
+}
+
+/// Cancels a session that is still waiting for a card. A session that is confirming or has
+/// completed comes back unchanged.
+pub fn Client.cancel_elements_session(c: Client, id: str) -> ElementsSession needs { http.Client } fails { Error } {
+    call_raw(c, .Post, "/elements/sessions/${segment(id)}/cancel", .None)?
+}

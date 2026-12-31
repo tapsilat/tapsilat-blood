@@ -3,13 +3,22 @@ namespace tapsilat
 priv const TOKEN: str = "test-token"
 priv const API: str = "/api/v1"
 
+priv fn api() -> Client { Client.new(TOKEN) }
+
+/// A stub that answers every request with status 200 and `body`.
+priv fn answers(body: str) -> http.ClientStubConfig {
+    http.ClientStubConfig.empty().with_default_reply(.Ok { status: 200, body: std.bytes.of_str(body) })
+}
+
 /// The request a test expects: method, URL below the host, and JSON body (`""` for none).
-priv fn expect_sent(index: u64, method: http.Method, path: str, body: str) needs { http.ClientStubCtrl } {
+priv fn expect_sent(index: u64, method: http.Method, path: str, body: str)
+    needs { http.ClientStubCtrl, std.test.Asserts }
+{
     let sent = http.ClientStubCtrl.requests()
     assert sent.len() > index
     let req = sent[index].clone()
     assert req.method == method
-    assert req.url == "https://panel.tapsilat.dev$path"
+    std.test.assert_eq("URL", req.url, "https://panel.tapsilat.dev$path")
     assert (req.headers.get("Authorization") ?? "") == "Bearer $TOKEN"
     assert (req.headers.get("Accept") ?? "") == "application/json"
     if body.is_empty() {

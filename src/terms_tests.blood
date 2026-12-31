@@ -1,0 +1,49 @@
+namespace tapsilat
+
+test "get_order_term" {
+    provide { http.Client.Stub(answers(r#"{"id":"t-1"}"#)) } {
+        let got = api().get_order_term("term 1")?
+        assert got.encode() == r#"{"id":"t-1"}"#
+        expect_sent(0, .Get, "$API/order/term?term_reference_id=term+1", "")
+    }
+}
+
+test "create_order_term" {
+    provide { http.Client.Stub(answers(r#"{"id":"t-1"}"#)) } {
+        let got = api().create_order_term(OrderTermCreateRequest {
+            order_id: "order-1"
+            term_sequence: .Some(1)
+            required: true
+            amount: 50.25
+            due_date: "2026-02-01"
+        })?
+        assert got.encode() == r#"{"id":"t-1"}"#
+        expect_sent(0, .Post, "$API/order/term", r#"{"order_id":"order-1","term_sequence":1,"required":true,"amount":50.25,"due_date":"2026-02-01"}"#)
+    }
+}
+
+test "update_order_term sends a false required" {
+    provide { http.Client.Stub(answers(r#"{}"#)) } {
+        let _ = api().update_order_term(OrderTermUpdateRequest {
+            term_reference_id: "term-1"
+            required: .Some(false)
+            amount: .Some(75.5)
+            due_date: "2026-03-01"
+        })?
+        expect_sent(0, .Patch, "$API/order/term", r#"{"term_reference_id":"term-1","required":false,"amount":75.5,"due_date":"2026-03-01"}"#)
+    }
+}
+
+test "delete_order_term" {
+    provide { http.Client.Stub(answers(r#"{}"#)) } {
+        let _ = api().delete_order_term("order-1", "term-1")?
+        expect_sent(0, .Delete, "$API/order/term", r#"{"order_id":"order-1","term_reference_id":"term-1"}"#)
+    }
+}
+
+test "refund_order_term" {
+    provide { http.Client.Stub(answers(r#"{}"#)) } {
+        let _ = api().refund_order_term(OrderTermRefundRequest { reference_id: "ref-1", term_id: "t-1", amount: 10.5 })?
+        expect_sent(0, .Post, "$API/order/term/refund", r#"{"reference_id":"ref-1","term_id":"t-1","amount":10.5}"#)
+    }
+}
