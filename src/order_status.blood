@@ -1,0 +1,129 @@
+namespace tapsilat
+
+/// The state of an order.
+@derive(Copy, std.Eq, std.Hash, std.Show)
+pub enum OrderStatus {
+    Received
+    Unpaid
+    Paid
+    Processing
+    Shipped
+    OnHold
+    WaitingForPayment
+    Cancelled
+    Completed
+    Refunded
+    Fraud
+    Rejected
+    Failure
+    Retrying
+    PartiallyRefunded
+    SubMerchantPaymentApproved
+    SubMerchantPaymentDisapproved
+    SubMerchantPaymentErrored
+    StillHasUnpaidInstallments
+    StillHasUnpaidTerms
+    Expired
+    /// A marketplace order whose card payment is captured and whose submerchant payouts are open.
+    StillHasUnpaidSubMerchantPayments
+    PartiallyPaid
+    Terminated
+    CardTokenization
+    PreAuthorized
+    Disputed
+    PartiallyDisputed
+    Suspect
+}
+
+/// Every status in code order, with the name the API uses. The code is the position, from 1.
+priv const ORDER_STATUSES: [(OrderStatus, str); 29] = [
+    (.Received, "Received"),
+    (.Unpaid, "Unpaid"),
+    (.Paid, "Paid"),
+    (.Processing, "Processing"),
+    (.Shipped, "Shipped"),
+    (.OnHold, "On hold"),
+    (.WaitingForPayment, "Waiting for payment"),
+    (.Cancelled, "Cancelled"),
+    (.Completed, "Completed"),
+    (.Refunded, "Refunded"),
+    (.Fraud, "Fraud"),
+    (.Rejected, "Rejected"),
+    (.Failure, "Failure"),
+    (.Retrying, "Retrying"),
+    (.PartiallyRefunded, "Partially refunded"),
+    (.SubMerchantPaymentApproved, "Sub merchant payment approved"),
+    (.SubMerchantPaymentDisapproved, "Sub merchant payment disapproved"),
+    (.SubMerchantPaymentErrored, "Sub merchant payment errored"),
+    (.StillHasUnpaidInstallments, "Still has unpaid installments"),
+    (.StillHasUnpaidTerms, "Still has unpaid terms"),
+    (.Expired, "Expired"),
+    (.StillHasUnpaidSubMerchantPayments, "Still has unpaid sub merchant payments"),
+    (.PartiallyPaid, "Partially Paid"),
+    (.Terminated, "Terminated"),
+    (.CardTokenization, "Card Tokenization"),
+    (.PreAuthorized, "Pre Authorized"),
+    (.Disputed, "Disputed"),
+    (.PartiallyDisputed, "Partially disputed"),
+    (.Suspect, "Suspect"),
+]
+
+/// The status for a numeric code, as `OrderDetail.status` carries it, or `.None` for an unknown one.
+pub fn OrderStatus.from_code(code: i64) -> Option<OrderStatus> {
+    if code < 1 || code > ORDER_STATUSES.len().to_i64() { return .None }
+    .Some(ORDER_STATUSES[(code - 1).to_u64()].0)
+}
+
+/// The status for a name such as `"Paid"`, ignoring case, or for a numeric string such as `"3"`,
+/// which order callbacks send. `.None` for anything else.
+pub fn OrderStatus.parse(text: str) -> Option<OrderStatus> {
+    let trimmed = text.trim()
+    if is_digits(trimmed) { return OrderStatus.from_code(std.num.parse_i64(trimmed) ?? 0) }
+    for (status, name) in ORDER_STATUSES {
+        if std.text.eq_ignore_ascii_case(name, trimmed) { return .Some(status) }
+    }
+    .None
+}
+
+/// The numeric code, from 1 to 29.
+pub fn OrderStatus.code(s: OrderStatus) -> i32 {
+    for i in 0..ORDER_STATUSES.len() {
+        if ORDER_STATUSES[i].0 == s { return (i + 1).to_i32() }
+    }
+    0
+}
+
+/// The name the API uses, such as `"Partially refunded"`.
+pub fn OrderStatus.name(s: OrderStatus) -> str { ORDER_STATUSES[(s.code() - 1).to_u64()].1.clone() }
+
+/// Paid, with no open marketplace payout. For a marketplace order whose payouts are still open, use
+/// `is_marketplace_captured`.
+pub fn OrderStatus.is_paid(s: OrderStatus) -> bool {
+    s is .Paid | .Completed | .SubMerchantPaymentApproved
+}
+
+/// The buyer's payment on a normal VPOS order is captured.
+pub fn OrderStatus.is_direct_captured(s: OrderStatus) -> bool { s is .Paid | .Completed }
+
+/// The buyer's payment on a marketplace order is captured, whatever happened to the submerchant
+/// payouts since.
+pub fn OrderStatus.is_marketplace_captured(s: OrderStatus) -> bool {
+    s is .Paid | .Completed | .SubMerchantPaymentApproved | .SubMerchantPaymentDisapproved |
+        .SubMerchantPaymentErrored | .StillHasUnpaidSubMerchantPayments
+}
+
+/// The order will not be paid.
+pub fn OrderStatus.is_failed(s: OrderStatus) -> bool {
+    s is .Cancelled | .Fraud | .Rejected | .Failure | .Expired | .Terminated
+}
+
+/// The payment was refunded in full or in part.
+pub fn OrderStatus.is_refunded(s: OrderStatus) -> bool { s is .Refunded | .PartiallyRefunded }
+
+priv fn is_digits(text: str) -> bool {
+    if text.is_empty() { return false }
+    for i in 0..text.len() {
+        if !std.text.is_ascii_digit(text.byte(i)) { return false }
+    }
+    true
+}

@@ -1,0 +1,97 @@
+namespace tapsilat
+
+/// Why a Tapsilat call failed. `"$err"` prints a one-line description that never carries the API
+/// token.
+pub enum Error {
+    /// The API answered with a status of 400 or more, or with an HTML page instead of JSON.
+    Api { error: ApiError }
+    /// The request never got a full answer: DNS, TLS, timeout, or a URL or token that can't be sent.
+    Http { error: http.ClientError }
+    /// The answer's JSON doesn't match the expected shape. `body` is the raw answer.
+    Decode { detail: str, body: str }
+    /// The SDK refused the input before sending it.
+    Validation { message: str }
+    /// `Client.get_order_id` found no order for the reference ID.
+    OrderIdNotFound
+}
+
+impl std.Show for Error {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Api { error } => s.push("$error"),
+            .Http { error } => s.push("HTTP request failed: $error"),
+            .Decode { detail, .. } => s.push("could not decode the API response: $detail"),
+            .Validation { message } => s.push("invalid input: $message"),
+            .OrderIdNotFound => s.push("order id not found for reference"),
+        }
+    }
+}
+
+/// An error answer from the Tapsilat API.
+@derive(std.Eq)
+pub struct ApiError {
+    /// The HTTP status code.
+    pub status_code: u16
+    /// The body's `status` when it has one, else the HTTP status line such as `404 Not Found`.
+    pub status: str
+    pub code: str = ""
+    pub message: str = ""
+    /// Validation messages by field name, when the server returns them: a JSON object.
+    pub errors: Option<std.json.Value> = .None
+    /// Set when the server says the request can be sent again, as Elements errors do.
+    pub retryable: bool = false
+    /// The answer's body as received.
+    pub raw_body: str = ""
+}
+
+impl std.Show for ApiError {
+    fn show(x: Self, mut s: str) {
+        s.push("API request failed with status ${x.status_code} (${x.status})")
+        if !x.message.is_empty() {
+            if x.code.is_empty() { s.push(": ${x.message}") } else { s.push(": [${x.code}] ${x.message}") }
+        } else if !x.raw_body.is_empty() {
+            s.push(": ${x.raw_body}")
+        }
+    }
+}
+
+priv fn status_line(status: u16) -> str { "$status ${http.reason(status)}".trim() }
+
+/// Reads both error shapes: `{"code", "message"}` and `{"error": {"code", "message", "retryable"}}`.
+priv fn api_error(status: u16, body: str) -> ApiError {
+    let err = ApiError { status_code: status, status: status_line(status), raw_body: body.clone() }
+    let payload = std.json.Value.parse(body) catch { std.json.Bad => return err }
+    if payload.get_view("status") is .Some(value) { err.status = plain_text(value) }
+    if payload.get_view("code") is .Some(value) { err.code = plain_text(value) }
+    if payload.get_view("message") is .Some(value) {
+        err.message = plain_text(value)
+    } else if payload.get_view("error") is .Some(nested) {
+        if nested.is_object() {
+            if err.code.is_empty() && nested.get_view("code") is .Some(value) { err.code = plain_text(value) }
+            if nested.get_view("message") is .Some(value) { err.message = plain_text(value) }
+            if nested.get_view("retryable") is .Some(value) { err.retryable = value.as_bool() ?? false }
+        } else {
+            err.message = plain_text(nested)
+        }
+    }
+    if payload.get_view("errors") is .Some(value) && value.is_object() { err.errors = .Some(value.to_owned()) }
+    err
+}
+
+priv fn html_error(status: u16, content_type: str, body: str) -> ApiError {
+    ApiError {
+        status_code: status
+        status: status_line(status)
+        message: "unexpected non-JSON response (Content-Type \"$content_type\"); check that the endpoint URL and route are correct"
+        raw_body: body.clone()
+    }
+}
+
+/// A JSON string's text, `""` for null, and any other value as JSON.
+priv fn plain_text(value: std.json.Value) -> str {
+    match value {
+        .Null => "",
+        .Str { value: text } => text.clone(),
+        _ => value.encode(),
+    }
+}

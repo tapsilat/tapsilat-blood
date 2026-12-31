@@ -1,0 +1,36 @@
+namespace tapsilat
+
+/// Marks order metadata that is sent to fraud screening: `fraud.check_in_date` reaches the fraud
+/// rules as the `check_in_date` attribute. Other metadata is not sent.
+pub const FRAUD_METADATA_PREFIX: str = "fraud."
+
+/// Turns attributes into order metadata with the fraud prefix, sorted by name.
+///
+/// Names must match `^[a-z][a-z0-9_]{0,63}$`. An order carries at most 50 of them, each value at
+/// most 512 characters.
+pub fn fraud_metadata(attributes: Map<str, str>) -> Vec<OrderMetadata> {
+    let names = attributes.keys()
+    names.sort()
+    [OrderMetadata { key: "$FRAUD_METADATA_PREFIX$name", value: attributes.get_cloned(name) ?? "" } for name in names]
+}
+
+/// The `data` of a basket item that carries attributes for the fraud screening of that item, such
+/// as one booking of an order that pays several. The name and size rules of `fraud_metadata` apply,
+/// for at most 50 items per order.
+pub fn fraud_item_data(attributes: Map<str, str>) -> str {
+    let names = attributes.keys()
+    names.sort()
+    let sorted: Map<str, str> = Map.new()
+    for name in names { sorted.insert(name.clone(), attributes.get_cloned(name) ?? "") }
+    std.json.encode(ItemData { fraud: sorted })
+}
+
+@derive(std.Json)
+priv struct ItemData { fraud: Map<str, str> }
+
+/// One metadata entry of an order.
+@derive(std.Json, std.Eq, std.Show)
+pub struct OrderMetadata {
+    pub key: str = ""
+    pub value: str = ""
+}

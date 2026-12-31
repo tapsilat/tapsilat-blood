@@ -1,0 +1,170 @@
+namespace tapsilat
+
+priv const TOKEN: str = "test-token"
+priv const API: str = "/api/v1"
+
+/// The request a test expects: method, URL below the host, and JSON body (`""` for none).
+priv fn expect_sent(index: u64, method: http.Method, path: str, body: str) needs { http.ClientStubCtrl } {
+    let sent = http.ClientStubCtrl.requests()
+    assert sent.len() > index
+    let req = sent[index].clone()
+    assert req.method == method
+    assert req.url == "https://panel.tapsilat.dev$path"
+    assert (req.headers.get("Authorization") ?? "") == "Bearer $TOKEN"
+    assert (req.headers.get("Accept") ?? "") == "application/json"
+    if body.is_empty() {
+        assert req.body == http.ClientBody.Empty
+    } else {
+        assert req.body == http.ClientBody.Json { data: body.clone() }
+    }
+}
+
+priv fn failure(status: u16, body: str) -> ApiError needs { http.Client, http.ClientStubCtrl } fails { Error } {
+    http.ClientStubCtrl.on_get("$API/x", status, body)
+    let answer: Result<std.json.Value, Error> = try get(Client.new(TOKEN), "/x")
+    match move answer {
+        .Err(Error.Api { error }) => error,
+        .Err(other) => fail other,
+        .Ok(_) => fail .Validation { message: "the call succeeded" },
+    }
+}
+
+test "a request carries the token and asks for JSON" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("$API/x", 200, "{\"a\":1}")
+        let answer: std.json.Value = get(Client.new(TOKEN), "/x")?
+        assert answer.encode() == "{\"a\":1}"
+        expect_sent(0, .Get, "$API/x", "")
+        let req = http.ClientStubCtrl.requests()[0].clone()
+        assert (req.headers.get("User-Agent") ?? "") == USER_AGENT
+        assert req.timeout.total_ms == 30_000
+    }
+}
+
+test "the client never prints the token" {
+    let c = Client.new("secret-token")
+    assert !"$c".contains("secret-token")
+    assert "$c".contains(DEFAULT_BASE_URL)
+}
+
+test "a token that can't be a header fails before sending" {
+    provide { http.Client.Stub(.empty()) } {
+        for token in ["", "two\nlines"] {
+            let answer: Result<std.json.Value, Error> = try get(Client.new(token), "/x")
+            assert answer is .Err(Error.Http { .. })
+            if answer is .Err(err) { assert !"$err".contains("lines") }
+        }
+        assert http.ClientStubCtrl.requests().is_empty()
+    }
+}
+
+test "with_timeout and with_base_url" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("$API/x", 200, "{}")
+        let c = Client.with_base_url("https://panel.tapsilat.dev/api/v1//", TOKEN)
+            .with_timeout(http.ClientTimeout { total_ms: 5_000 })
+        let _: std.json.Value = get(c, "/x")?
+        expect_sent(0, .Get, "$API/x", "")
+        assert http.ClientStubCtrl.requests()[0].timeout.total_ms == 5_000
+    }
+}
+
+test "versioned replaces or adds the version" {
+    let cases: Vec<(str, str)> = [
+        ("https://panel.tapsilat.dev/api/v1", "https://panel.tapsilat.dev/api/v2"),
+        ("https://example.com/pay/api/v1", "https://example.com/pay/api/v2"),
+        ("https://example.com", "https://example.com/api/v2"),
+        ("https://example.com/gateway", "https://example.com/gateway/api/v2"),
+        ("https://api/v1", "https://api/v1/api/v2"),
+        ("https://example.com/api/latest", "https://example.com/api/latest/api/v2"),
+    ]
+    for (base, want) in cases { assert versioned(base, "v2") == want }
+}
+
+test "segment escapes a path segment" {
+    assert segment("a/b c?d#e") == "a%2Fb%20c%3Fd%23e"
+    assert segment("0b6a4f9e-2222") == "0b6a4f9e-2222"
+    assert segment("ş") == "%C5%9F"
+}
+
+test "an error body with code and message" {
+    provide { http.Client.Stub(.empty()) } {
+        let err = failure(400, r#"{"status":"error","code":100120,"message":"invalid amount","errors":{"amount":["required"]}}"#)?
+        assert err.status_code == 400
+        assert err.status == "error"
+        assert err.code == "100120"
+        assert err.message == "invalid amount"
+        let .Some(errors) = err.errors.clone() else { assert false; return }
+        assert errors.encode() == r#"{"amount":["required"]}"#
+        assert "$err" == "API request failed with status 400 (error): [100120] invalid amount"
+    }
+}
+
+test "a nested error body" {
+    provide { http.Client.Stub(.empty()) } {
+        let err = failure(409, r#"{"error":{"code":"session_locked","message":"try again","retryable":true}}"#)?
+        assert err.code == "session_locked"
+        assert err.message == "try again"
+        assert err.retryable
+        assert "$err" == "API request failed with status 409 (409 Conflict): [session_locked] try again"
+    }
+}
+
+test "other error bodies" {
+    provide { http.Client.Stub(.empty()) } {
+        let flat = failure(401, r#"{"error":"unauthorized"}"#)?
+        assert flat.message == "unauthorized"
+        assert "$flat" == "API request failed with status 401 (401 Unauthorized): unauthorized"
+    }
+    provide { http.Client.Stub(.empty()) } {
+        let html = failure(502, "<html>bad gateway</html>")?
+        assert html.message == ""
+        assert html.raw_body == "<html>bad gateway</html>"
+        assert "$html" == "API request failed with status 502 (502 Bad Gateway): <html>bad gateway</html>"
+    }
+    provide { http.Client.Stub(.empty()) } {
+        let empty = failure(500, "")?
+        assert "$empty" == "API request failed with status 500 (500 Internal Server Error)"
+    }
+    provide { http.Client.Stub(.empty()) } {
+        let nulls = failure(422, r#"{"code":null,"message":null,"errors":null}"#)?
+        assert nulls.code == "" && nulls.message == "" && nulls.errors.is_none()
+    }
+}
+
+test "an HTML page with status 200 is an error" {
+    provide { http.Client.Stub(.empty()) } {
+        let err = failure(200, "\n<!doctype html><html></html>")?
+        assert err.status_code == 200
+        assert err.message.contains("unexpected non-JSON response")
+        assert err.raw_body.contains("<!doctype html>")
+    }
+}
+
+test "a transport failure keeps the HTTP error" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_error(.Get, .Exact("$API/x"), .Timeout { phase: .Total })
+        let answer: Result<std.json.Value, Error> = try get(Client.new(TOKEN), "/x")
+        assert answer is .Err(Error.Http { .. })
+        if answer is .Err(err) { assert "$err".contains("timed out") }
+    }
+}
+
+test "decode takes empty answers and nulls" {
+    assert decode<OrderMetadata>("")? == OrderMetadata {}
+    assert decode<OrderMetadata>("null")? == OrderMetadata {}
+    assert decode<OrderMetadata>(r#"{"key":null,"value":"v","unknown":[1]}"#)? == OrderMetadata { value: "v" }
+    assert decode<Vec<OrderMetadata>>(r#"[{"key":"k","value":null}]"#)? == [OrderMetadata { key: "k" }]
+    assert decode<Option<Vec<std.json.Value>>>("")? == .None
+    assert decode<std.json.Value>("")? == std.json.Value.Null
+    // Untyped data keeps its nulls.
+    assert decode<std.json.Value>(r#"{"a":null}"#)?.encode() == r#"{"a":null}"#
+}
+
+test "decode reports a wrong type and keeps the body" {
+    for body in [r#"{"key":5}"#, "not json", r#"{"key":"#] {
+        let answer = try decode<OrderMetadata>(body)
+        assert answer is .Err(Error.Decode { .. })
+        if answer is .Err(Error.Decode { body: kept, .. }) { assert kept == body }
+    }
+}

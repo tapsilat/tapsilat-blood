@@ -1,0 +1,46 @@
+namespace tapsilat
+
+priv fn installments_error(text: str) -> str {
+    try { "accepted ${parse_installments(text)?}" } catch { err => "$err" }
+}
+
+priv fn gsm_error(phone: str) -> str {
+    try { "accepted ${clean_gsm_number(phone)?}" } catch { err => "$err" }
+}
+
+test "parse_installments reads a list" {
+    assert parse_installments("")? == [1]
+    assert parse_installments(" , ")? == [1]
+    assert parse_installments("3")? == [3]
+    assert parse_installments("1,2,3,6")? == [1, 2, 3, 6]
+    assert parse_installments("1, 2, 3, 12,")? == [1, 2, 3, 12]
+    assert installments_error("0,2,3").contains("Installment value '0' is invalid")
+    assert installments_error("1,15,3").contains("Installment value '15' is invalid")
+    for text in ["1,abc,3", "1,2.5,3", "99999999999999999999"] {
+        assert installments_error(text).contains("comma-separated integers")
+    }
+}
+
+test "clean_gsm_number strips formatting" {
+    assert clean_gsm_number("")? == ""
+    for phone in ["+905551234567", "00905551234567", "05551234567", "5551234567", "+9012345", "009012345", "0123456", "123456"] {
+        assert clean_gsm_number(phone)? == phone
+    }
+    assert clean_gsm_number("+90 555 123-45(67)")? == "+905551234567"
+    for short in ["+90123", "0090123", "012345", "12345"] { assert gsm_error(short).contains("too short") }
+    for bad in ["555abc4567", "+", " ", "555.123.4567", "٥٥٥١٢٣٤"] {
+        assert gsm_error(bad).contains("Invalid phone number format")
+    }
+}
+
+test "fraud metadata carries the prefix in name order" {
+    let attributes: Map<str, str> = Map.new()
+    attributes.insert("passenger_count", "2")
+    attributes.insert("check_in_date", "2026-10-01")
+    assert fraud_metadata(attributes) == [
+        OrderMetadata { key: "fraud.check_in_date", value: "2026-10-01" },
+        OrderMetadata { key: "fraud.passenger_count", value: "2" },
+    ]
+    assert fraud_item_data(attributes) == r#"{"fraud":{"check_in_date":"2026-10-01","passenger_count":"2"}}"#
+    assert fraud_metadata(Map.new()) == []
+}

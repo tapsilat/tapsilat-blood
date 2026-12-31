@@ -1,0 +1,171 @@
+namespace tapsilat
+
+/// The production API.
+pub const DEFAULT_BASE_URL: str = "https://panel.tapsilat.dev/api/v1"
+
+priv const USER_AGENT: str = "tapsilat-blood/0.1.0"
+
+/// A Tapsilat API client. It holds the base URL, the token and the timeout, and opens no connection
+/// itself: each call goes through the `http.Client` the caller provides.
+///
+/// The token prints as `<REDACTED>`.
+@derive(std.Show)
+pub struct Client {
+    priv base_url: str
+    priv token: std.Redacted<str>
+    priv timeout: http.ClientTimeout
+}
+
+/// A client for the production API. `token` is the organization's API token.
+pub fn Client.new(token: str) -> Client { Client.with_base_url(DEFAULT_BASE_URL, token) }
+
+/// A client for another base URL, which includes the version: `https://panel.tapsilat.dev/api/v1`.
+pub fn Client.with_base_url(base_url: str, token: str) -> Client {
+    Client {
+        base_url: trim_slashes(base_url)
+        token: std.Redacted.new(token.clone())
+        timeout: http.ClientTimeout { total_ms: 30_000 }
+    }
+}
+
+/// Replaces the timeouts. The default allows 30 seconds for a whole call.
+pub fn Client.with_timeout(move c: Client, timeout: http.ClientTimeout) -> Client {
+    c.timeout = timeout
+    c
+}
+
+priv fn trim_slashes(url: str) -> str {
+    let end = url.len()
+    while end > 0 && url.byte(end - 1) == '/' { end -= 1 }
+    url[0..end].clone()
+}
+
+/// `base` with its trailing `/api/vN` replaced by `/api/<version>`, or with that added.
+priv fn versioned(base: str, version: str) -> str {
+    let parts = base.split("/")
+    let n = parts.len()
+    // "https:", "", host, "api", "v1": the host itself is never taken for a path segment.
+    if n >= 5 && parts[n - 2] == "api" && parts[n - 1].starts_with("v") {
+        return "${std.text.join(parts.slice(0, n - 1), "/")}/$version"
+    }
+    "$base/api/$version"
+}
+
+/// `text` as one URL path segment.
+priv fn segment(text: str) -> str {
+    let out: str = ""
+    std.url.encode_component(mut out, text)
+    out
+}
+
+/// A JSON object of string members.
+priv fn string_object(members: Vec<(str, str)>) -> str {
+    let object: Map<str, str> = Map.new()
+    for (key, value) in members { object.insert(key.clone(), value.clone()) }
+    std.json.encode(object)
+}
+
+priv fn get<T: std.Json>(c: Client, path: str) -> T needs { http.Client } fails { Error } {
+    decode(send(c, .Get, "${c.base_url}$path", .None)?)?
+}
+
+priv fn delete<T: std.Json>(c: Client, path: str) -> T needs { http.Client } fails { Error } {
+    decode(send(c, .Delete, "${c.base_url}$path", .None)?)?
+}
+
+/// Sends `payload` as the JSON body of a `method` request.
+priv fn call<P: std.Json, T: std.Json>(c: Client, method: http.Method, path: str, payload: P) -> T
+    needs { http.Client } fails { Error }
+{
+    decode(send(c, method, "${c.base_url}$path", .Some(std.json.encode(payload)))?)?
+}
+
+/// Like `call`, with a body that is already JSON, or none.
+priv fn call_raw<T: std.Json>(c: Client, method: http.Method, path: str, body: Option<str>) -> T
+    needs { http.Client } fails { Error }
+{
+    decode(send(c, method, "${c.base_url}$path", body)?)?
+}
+
+priv fn get_v2<T: std.Json>(c: Client, path: str) -> T needs { http.Client } fails { Error } {
+    decode(send(c, .Get, "${versioned(c.base_url, "v2")}$path", .None)?)?
+}
+
+priv fn call_v2<P: std.Json, T: std.Json>(c: Client, method: http.Method, path: str, payload: P) -> T
+    needs { http.Client } fails { Error }
+{
+    decode(send(c, method, "${versioned(c.base_url, "v2")}$path", .Some(std.json.encode(payload)))?)?
+}
+
+/// Sends a v2 request and returns the raw answer, for calls that carry no body or ignore the answer.
+priv fn send_v2(c: Client, method: http.Method, path: str, body: Option<str>) -> str
+    needs { http.Client } fails { Error }
+{
+    send(c, method, "${versioned(c.base_url, "v2")}$path", body)?
+}
+
+/// Sends one request and returns the body of a successful answer, trimmed.
+priv fn send(c: Client, method: http.Method, url: str, body: Option<str>) -> str
+    needs { http.Client } fails { Error }
+{
+    let req = build(c, method, url, body) catch {
+        err => fail .Http { error: .Request { method, url: url.clone(), kind: .InvalidHeader { err } } }
+    }
+    let res = http.Client.execute(req) catch { error => fail .Http { error } }
+    let text = std.text.from_utf8_lossy(res.body)
+    if res.status >= 400 { fail .Api { error: api_error(res.status, text) } }
+    let content_type = res.header("Content-Type") ?? ""
+    let trimmed = text.trim()
+    // A base URL that isn't the API can answer 200 with a web page.
+    if !trimmed.is_empty() && (std.text.ascii_lower_str(content_type).contains("text/html") || trimmed.starts_with("<")) {
+        fail .Api { error: html_error(res.status, content_type, text) }
+    }
+    trimmed
+}
+
+priv fn build(c: Client, method: http.Method, url: str, body: Option<str>) -> http.ClientRequest
+    fails { http.InvalidHeader }
+{
+    let req = http.ClientRequest.new(method, url)
+        .with_bearer(c.token.expose())?
+        .with_header("Accept", "application/json")?
+        .with_header("User-Agent", USER_AGENT)?
+        .with_timeout(c.timeout)
+    if body is .Some(data) { req.with_json_body(data) } else { req }
+}
+
+/// Decodes an answer. An empty one reads as JSON `null`, and a `null` where the type takes none
+/// reads as a missing member, so a field the server leaves out or nulls never fails the call.
+priv fn decode<T: std.Json>(body: str) -> T fails { Error } {
+    let text = if body.is_empty() { "null" } else { body.clone() }
+    let first = match move (try std.json.decode<T>(text)) {
+        .Ok(value) => return value,
+        .Err(bad) => bad,
+    }
+    let value = std.json.Value.parse(text) catch {
+        bad => fail .Decode { detail: bad.format(), body: body.clone() }
+    }
+    let relaxed = if value.is_null() { "{}" } else { without_nulls(value).encode() }
+    std.json.decode<T>(relaxed) catch {
+        std.json.Bad { .. } => fail .Decode { detail: first.format(), body: body.clone() }
+    }
+}
+
+/// `value` without the object members that are null, at any depth.
+priv fn without_nulls(value: std.json.Value) -> std.json.Value {
+    match value {
+        .Object { keys, values } => {
+            let object = std.json.object()
+            for i in 0..keys.len() {
+                if !values[i].is_null() { object.push(keys[i], without_nulls(values[i])) }
+            }
+            object.finish()
+        },
+        .List { items } => {
+            let kept: buf<std.json.Value> = std.buf.new()
+            for i in 0..items.len() { kept.push(without_nulls(items[i])) }
+            .List { items: kept }
+        },
+        _ => value.clone(),
+    }
+}

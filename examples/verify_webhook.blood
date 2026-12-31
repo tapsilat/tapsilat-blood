@@ -1,0 +1,30 @@
+namespace examples.verify_webhook
+
+/// Verifies a callback saved to a file, then prints which order it is about:
+///
+///     TAPSILAT_WEBHOOK_SECRET=... verify_webhook body.json "t=...,v1=..."
+pub fn main() -> u8 {
+    provide { std.sys.Host, crypto.awslc.Sys, crypto.awslc.Live } {
+        let args = std.os.args()
+        if args.len() != 2 { return stop("usage: verify_webhook BODY_FILE SIGNATURE_HEADER") }
+        let .Some(secret) = std.sys.Env.var("TAPSILAT_WEBHOOK_SECRET") else {
+            return stop("set TAPSILAT_WEBHOOK_SECRET to the organization's webhook secret")
+        }
+        // The raw bytes, exactly as they arrived: a re-encoded body has another signature.
+        let body = std.sys.Fs.read(args[0]) catch { err => return stop("$err") }
+
+        let valid = tapsilat.verify_webhook(body, args[1], secret) catch { err => return stop("$err") }
+        if !valid { return stop("invalid signature") }
+
+        let event = tapsilat.WebhookEvent.parse(body) catch { err => return stop("$err") }
+        let order = event.reference_id() ?? "(none)"
+        let status = if event.status() is .Some(s) { s.name() } else { "(none)" }
+        std.sys.Stdio.write_out("${event.kind}: order $order, status $status\n") catch { err => return stop("$err") }
+        0
+    }
+}
+
+priv fn stop(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(message)
+    1
+}

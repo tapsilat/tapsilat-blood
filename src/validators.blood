@@ -1,0 +1,55 @@
+namespace tapsilat
+
+/// Parses a comma-separated list of installment counts such as `"1,2,3"`. Each must be 1 to 12;
+/// an empty list means a single payment, `[1]`.
+pub fn parse_installments(text: str) -> Vec<i64> fails { Error } {
+    let counts: Vec<i64> = []
+    for part in text.split(",") {
+        let trimmed = part.trim()
+        if trimmed.is_empty() { continue }
+        let count = std.num.parse_i64(trimmed) catch {
+            std.Malformed { .. } | std.Overflow => fail .Validation {
+                message: "Enabled installments must be comma-separated integers (e.g., 1,2,3 or 2,4,6)"
+            }
+        }
+        if count < 1 || count > 12 {
+            fail .Validation {
+                message: "Installment value '$count' is invalid. All installment values must be between 1 and 12 (inclusive)."
+            }
+        }
+        counts.push(count)
+    }
+    if counts.is_empty() { [1] } else { counts }
+}
+
+/// Returns `phone` without spaces, dashes and parentheses, or fails when it isn't a phone number.
+/// An empty number stays empty.
+pub fn clean_gsm_number(phone: str) -> str fails { Error } {
+    if phone.is_empty() { return "" }
+    let clean: str = ""
+    let digits: u64 = 0
+    for c in phone.chars() {
+        let code: u32 = c
+        match code {
+            ' ' | '-' | '(' | ')' => {},
+            '+' => clean.push("+"),
+            _ if code >= '0' && code <= '9' => {
+                clean.push_u64((code - '0').to_u64())
+                digits += 1
+            },
+            _ => fail .Validation { message: "Invalid phone number format: $phone" },
+        }
+    }
+    if digits == 0 { fail .Validation { message: "Invalid phone number format: $phone" } }
+    let (shortest, kind): (u64, str) = if clean.starts_with("+") {
+        (8, "International phone number")
+    } else if clean.starts_with("00") {
+        (9, "International phone number (00 format)")
+    } else if clean.starts_with("0") {
+        (7, "National phone number")
+    } else {
+        (6, "Local phone number")
+    }
+    if clean.len() < shortest { fail .Validation { message: "$kind too short: $phone" } }
+    clean
+}

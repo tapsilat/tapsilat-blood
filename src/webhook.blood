@@ -1,0 +1,169 @@
+namespace tapsilat
+
+/// The header that carries the signature of every callback Tapsilat sends.
+pub const WEBHOOK_SIGNATURE_HEADER: str = "Tapsilat-Signature"
+
+/// How far a callback's signature timestamp may be from the current time: 5 minutes.
+pub const DEFAULT_WEBHOOK_TOLERANCE_SECONDS: i64 = 300
+
+// Callback types. Each organization chooses one in the panel; `order_lite` is the default.
+pub const WEBHOOK_TYPE_ORDER: str = "order"
+pub const WEBHOOK_TYPE_ORDER_LITE: str = "order_lite"
+pub const WEBHOOK_TYPE_ORDER_PAYMENT_DETAIL: str = "order_payment_detail"
+pub const WEBHOOK_TYPE_EXTENDED_ORDER: str = "extended_order"
+pub const WEBHOOK_TYPE_PAYMENT_FACILITATOR: str = "payment_facilitator"
+
+priv const NANOS: i64 = 1_000_000_000
+
+priv const ZERO_UUID: str = "00000000-0000-0000-0000-000000000000"
+
+/// Verifies the `Tapsilat-Signature` header of a callback against the organization's webhook
+/// secret. A timestamp more than 5 minutes from the current time is refused.
+///
+/// `payload` is the raw request body, before any JSON decoding.
+pub fn verify_webhook(payload: [u8], signature: str, secret: str) -> bool
+    needs { crypto.Crypto, std.sys.Clock } fails { crypto.Error }
+{
+    verify_webhook_at(payload, signature, secret, std.time.seconds(DEFAULT_WEBHOOK_TOLERANCE_SECONDS), std.sys.Clock.wall())?
+}
+
+/// `verify_webhook` with the tolerance and the time to compare the timestamp with. A tolerance of
+/// zero skips the timestamp check.
+///
+/// Tapsilat sends `t=<unix timestamp>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw body>">`. Any of
+/// several `v1` values may match, and each comparison takes constant time. A bare hex HMAC-SHA256
+/// of the payload, with or without a `sha256=` prefix, is still accepted; it has no timestamp.
+pub fn verify_webhook_at(
+    payload: [u8], signature: str, secret: str, tolerance: std.time.Duration, now: std.time.Timestamp,
+) -> bool needs { crypto.Crypto } fails { crypto.Error } {
+    let header = signature.trim()
+    if header.is_empty() || secret.is_empty() { return false }
+    if header.starts_with("sha256=") || !header.contains("=") {
+        let tag = if header.starts_with("sha256=") { header[7..].clone() } else { header }
+        return tag_matches(webhook_tag(secret, payload)?, tag)
+    }
+
+    let timestamp: str = ""
+    let candidates: Vec<str> = []
+    for part in header.split(",") {
+        let trimmed = part.trim()
+        let at = trimmed.find("=") catch { NotFound => continue }
+        match trimmed[0..at] {
+            "t" => timestamp = trimmed[at + 1..].clone(),
+            "v1" => candidates.push(trimmed[at + 1..].clone()),
+            _ => {},
+        }
+    }
+    if !is_digits(timestamp) || candidates.is_empty() { return false }
+    let sent = std.num.parse_i64(timestamp) catch { std.Malformed { .. } | std.Overflow => return false }
+    if tolerance > std.time.seconds(0) && !within(sent, now, tolerance) { return false }
+
+    let signed = std.bytes.Bytes.new()
+    signed.push_str("$timestamp.")
+    signed.push_bytes(payload)
+    let expected = webhook_tag(secret, signed.view_of())?
+    let matched = false
+    for candidate in candidates {
+        if tag_matches(expected, candidate) { matched = true }
+    }
+    matched
+}
+
+/// Whether `sent` (unix seconds) is within `tolerance` of `now`, in whole seconds as the header
+/// carries them.
+priv fn within(sent: i64, now: std.time.Timestamp, tolerance: std.time.Duration) -> bool {
+    // No timestamp reaches past this, and the subtraction below can't overflow under it.
+    if sent > std.i64.MAX / NANOS { return false }
+    let seconds = now.ns / NANOS
+    let age = if sent > seconds { sent - seconds } else { seconds - sent }
+    age <= tolerance.ns / NANOS
+}
+
+priv fn webhook_tag(secret: str, message: [u8]) -> str needs { crypto.Crypto } fails { crypto.Error } {
+    std.enc.hex_str(crypto.hmac.sha256(std.bytes.of_str(secret), message)?)
+}
+
+priv fn tag_matches(expected: str, candidate: str) -> bool {
+    std.crypto.ct_eq(std.bytes.of_str(expected), std.bytes.of_str(std.text.ascii_lower_str(candidate)))
+}
+
+/// The webhook payload is not a JSON object.
+@derive(Copy, std.Eq, std.Show)
+pub struct BadWebhookPayload {}
+
+/// A callback Tapsilat posts to an organization's callback URLs, or to an order's
+/// `payment_success_url` and `payment_failure_url`: `{"type": "...", "data": {...}, "token": "..."}`.
+///
+/// The shape of `data` depends on the type. The methods read the order's reference ID, conversation
+/// ID and status from whichever shape arrived; `data_as` decodes it into one of the `OrderCallback`
+/// types. Verify the signature with `verify_webhook` before trusting a callback.
+@derive(std.Eq, std.Show)
+pub struct WebhookEvent {
+    /// The callback type, such as `WEBHOOK_TYPE_ORDER_LITE`; empty when the payload has none.
+    pub kind: str
+    /// Unique per delivery.
+    pub token: str
+    /// The callback's `data` object, or the whole payload when it has none.
+    pub data: std.json.Value
+    /// The whole decoded body.
+    pub payload: std.json.Value
+}
+
+/// Decodes a raw callback body.
+pub fn WebhookEvent.parse(payload: [u8]) -> WebhookEvent fails { BadWebhookPayload } {
+    let body = std.json.Value.parse_bytes(payload) catch { std.json.Bad { .. } => fail BadWebhookPayload {} }
+    if !body.is_object() { fail BadWebhookPayload {} }
+    let data = match body.get_view("data") {
+        .Some(inner) if inner.is_object() => inner.to_owned(),
+        _ => body.clone(),
+    }
+    WebhookEvent { kind: text_member(body, "type"), token: text_member(body, "token"), data, payload: body }
+}
+
+/// The order's reference ID, or `.None` when the callback carries none.
+pub fn WebhookEvent.reference_id(e: WebhookEvent) -> Option<str> {
+    for key in ["orderReferenceId", "order_reference_id", "reference_id"] {
+        if id_member(e.data, key) is .Some(id) { return .Some(id) }
+    }
+    if e.data.get_view("order") is .Some(order) { return id_member(order, "reference_id") }
+    .None
+}
+
+/// The conversation ID the order was created with, or `.None`.
+pub fn WebhookEvent.conversation_id(e: WebhookEvent) -> Option<str> {
+    if id_member(e.data, "conversationId") is .Some(id) { return .Some(id) }
+    id_member(e.data, "conversation_id")
+}
+
+/// The order status, or `.None` when the callback type carries none.
+pub fn WebhookEvent.status(e: WebhookEvent) -> Option<OrderStatus> {
+    if status_member(e.data) is .Some(status) { return .Some(status) }
+    if e.data.get_view("order") is .Some(order) { return status_member(order) }
+    .None
+}
+
+/// Decodes `data` as `T`, for example `event.data_as<tapsilat.OrderCallbackLite>()`.
+pub fn WebhookEvent.data_as<T: std.Json>(e: WebhookEvent) -> T fails { Error } { decode(e.data.encode())? }
+
+priv fn text_member(object: std.json.Value, key: str) -> str {
+    if object.get_view(key) is .Some(value) { return value.as_str() ?? "" }
+    ""
+}
+
+/// A non-empty, non-zero ID that is a string or a whole number.
+priv fn id_member(object: std.json.Value, key: str) -> Option<str> {
+    let .Some(value) = object.get_view(key) else { return .None }
+    if value.as_str() is .Some(text) {
+        if text.is_empty() || text == ZERO_UUID { return .None }
+        return .Some(text)
+    }
+    if value.as_i64() is .Some(number) { return .Some("$number") }
+    .None
+}
+
+priv fn status_member(object: std.json.Value) -> Option<OrderStatus> {
+    let .Some(value) = object.get_view("status") else { return .None }
+    if value.as_str() is .Some(text) { return OrderStatus.parse(text) }
+    if value.as_i64() is .Some(code) { return OrderStatus.from_code(code) }
+    .None
+}

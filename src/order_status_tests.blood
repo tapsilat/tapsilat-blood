@@ -1,0 +1,49 @@
+namespace tapsilat
+
+test "OrderStatus reads codes and names" {
+    assert OrderStatus.parse("waiting for payment") == .Some(.WaitingForPayment)
+    assert OrderStatus.parse("21") == .Some(.Expired)
+    assert OrderStatus.parse(" paid ") == .Some(.Paid)
+    assert OrderStatus.parse("Partially Paid") == .Some(.PartiallyPaid)
+    assert OrderStatus.from_code(13) == .Some(.Failure)
+    for unknown in ["SUCCESS", "", "0", "30", "99", "-1", "3.5", "99999999999999999999"] {
+        assert OrderStatus.parse(unknown) == .None
+    }
+    assert OrderStatus.from_code(0) == .None
+    assert OrderStatus.from_code(30) == .None
+    assert OrderStatus.from_code(std.i64.MIN) == .None
+}
+
+test "OrderStatus round-trips every code and name" {
+    for code in 1i64..=29 {
+        let .Some(status) = OrderStatus.from_code(code) else { assert false; return }
+        assert status.code().to_i64() == code
+        assert OrderStatus.parse(status.name()) == .Some(status)
+        assert OrderStatus.parse("$code") == .Some(status)
+    }
+    let refunded: OrderStatus = .PartiallyRefunded
+    assert refunded.code() == 15
+    assert refunded.name() == "Partially refunded"
+    let suspect: OrderStatus = .Suspect
+    assert suspect.code() == 29
+}
+
+test "OrderStatus groups" {
+    let groups: Vec<(OrderStatus, str)> = [
+        // Which of paid, direct, marketplace, failed and refunded hold.
+        (.Paid, "pdm"), (.Completed, "pdm"), (.SubMerchantPaymentApproved, "pm"),
+        (.SubMerchantPaymentDisapproved, "m"), (.SubMerchantPaymentErrored, "m"),
+        (.StillHasUnpaidSubMerchantPayments, "m"), (.WaitingForPayment, ""), (.PartiallyPaid, ""),
+        (.Unpaid, ""), (.Failure, "f"), (.Cancelled, "f"), (.Fraud, "f"), (.Rejected, "f"),
+        (.Expired, "f"), (.Terminated, "f"), (.Refunded, "r"), (.PartiallyRefunded, "r"),
+    ]
+    for (status, want) in groups {
+        let got: str = ""
+        if status.is_paid() { got.push("p") }
+        if status.is_direct_captured() { got.push("d") }
+        if status.is_marketplace_captured() { got.push("m") }
+        if status.is_failed() { got.push("f") }
+        if status.is_refunded() { got.push("r") }
+        assert got == want
+    }
+}
